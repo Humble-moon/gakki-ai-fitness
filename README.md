@@ -137,7 +137,15 @@ PDF 另有一个可选的 MinerU 后端（`DOC_PARSER_BACKEND=mineru`，默认�
 
 ![移动端饮食记录](docs/screenshots/mobile.png)
 
-首屏体积有硬线：Slow-3G（400kbps、400ms RTT、禁缓存）DOMContentLoaded ≤3s。单文件 HTML 走 gzip＋传输层剥注释（源文件注释保留，契约测试读源文件），webfont 延后到 load 事件注入、不与首屏抢带宽——实测 2.5s 左右，余量约半秒。
+首屏体积有硬线：Slow-3G（400kbps、400ms RTT、禁缓存）DOMContentLoaded ≤3s。首屏单文件 HTML 走 gzip＋传输层剥注释（源文件注释保留，契约测试读源文件），webfont 与教练包都延后到 load 事件注入、不与首屏抢带宽——实测 2.85–2.96s，余量约 0.1s；再往首屏加字节前必须先复测。
+
+### 教练团陪伴
+
+三位 Q 版教练把 AI 的状态演出来：**阿铁**（训练：计划生成/执行/日志）、**小满**（营养：饮食计划/记录/统计）、**小知**（知识问答）。分层内联 SVG（13 图层共用骨架＋每人发型/道具/配色增量），7 态状态机只切 `data-state`：待机呼吸眨眼、思考托腮冒问号、流式回答嘴型随 chunk 开合、安全拦截皱眉汗滴、交付/保存成功举臂星星、点击挥手跳一下＋人设台词气泡（5 秒收，预写文案库轮转，零 LLM 成本）。8 个挂载点按地盘换人；台词与气泡不重复播报（真实答案仍在 aria-live 区）。
+
+![教练团](docs/screenshots/coach-team.png)
+
+教练包（SVG/状态机/台词，`app/static/coach.js`）在 load 后 fetch＋textContent 注入——不是 `<script src=` 标签，零外部脚本契约照守；首屏只留挂载槽、空桩与占位尺寸，教练登场自带入场动画。`prefers-reduced-motion` 关循环动画但保留即时表情切换；移动端尺寸降档、命中区 ≥44px。
 
 ## 架构
 

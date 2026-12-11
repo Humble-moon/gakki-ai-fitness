@@ -4400,6 +4400,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .brand-marquee-track { animation: none; }
   .login-brand .logo { animation: none; background-position: 0 0, 130% 0; }
 }
+
+[data-coach] { display: inline-block; min-width: 44px; min-height: 44px; }
+.coach-trio { min-height: 80px; }
+@media (max-width: 768px) { .coach-trio { min-height: 50px; } }
 </style>
 </head>
 <body>
@@ -4745,12 +4749,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         <textarea class="query-input" id="plan-query" placeholder="如：帮我设计增肌计划，重点练胸和背，每次控制在 60 分钟内"></textarea>
       </div>
       <section id="plan-output" class="plan-workspace" aria-live="polite" style="margin-top:20px">
-        <div id="plan-status" class="status-panel" role="status" aria-live="polite"></div>
+        <div class="coach-feedback-row">
+          <span data-coach="tie" data-coach-size="56" data-coach-m="44"></span>
+          <div id="plan-status" class="status-panel" role="status" aria-live="polite" hidden></div>
+          <div id="plan-error" class="error-panel" role="alert" hidden></div>
+        </div>
         <button class="account-btn account-btn-quiet plan-cancel-btn" id="btn-cancel-plan" type="button" hidden onclick="cancelPlanGeneration()">取消生成</button>
         <div id="plan-advice" class="stream-panel"></div>
         <div id="plan-stream" class="stream-panel"></div>
         <div id="plan-result" class="result-panel">
         <div class="welcome-area">
+          <div class="coach-trio" aria-label="教练团"><span data-coach="tie" data-coach-size="64" data-coach-m="40"></span><span data-coach="man" data-coach-size="64" data-coach-m="40"></span><span data-coach="zhi" data-coach-size="64" data-coach-m="40"></span></div>
           <div class="empty-state">
             <div class="icon-ring">&#9764;</div>
             <h2>Ready to Forge</h2>
@@ -4793,14 +4802,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
           </div>
         </div>
         </div>
-        <div id="plan-error" class="error-panel" role="alert" hidden></div>
       </section>
     </section>
 
     <!-- Saved Plans Tab -->
     <section class="tab-content feature-panel" id="panel-saved" role="tabpanel" aria-labelledby="tab-saved">
       <div class="saved-plans-head">
-        <h3>我的计划</h3>
+        <div class="coach-title-row">
+          <span data-coach="tie" data-coach-size="36" data-coach-m="32"></span>
+          <h3>我的计划</h3>
+        </div>
         <p>生成过的计划都会自动收在这里，可以重命名或删掉。登录后跟账号走，换设备也能找回。</p>
       </div>
       <div id="saved-plans-error" class="error-panel" role="alert" hidden></div>
@@ -5111,8 +5122,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
           <div class="log-actions">
             <button class="btn-generate" id="btn-generate-diet" type="button">▸ 生成饮食计划</button>
           </div>
-          <div id="diet-status" class="status-panel" role="status" aria-live="polite" hidden></div>
-          <div id="diet-error" class="error-panel" role="alert" hidden></div>
+          <div class="coach-feedback-row">
+            <span data-coach="man" data-coach-size="56" data-coach-m="44"></span>
+            <div id="diet-status" class="status-panel" role="status" aria-live="polite" hidden></div>
+            <div id="diet-error" class="error-panel" role="alert" hidden></div>
+          </div>
         </div>
         <div id="diet-result" class="diet-result" aria-live="polite">
           <div class="empty-composed">
@@ -5168,7 +5182,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
           <div class="diet-drawer-handle" aria-hidden="true"></div>
           <div class="feature-card log-composer">
             <div class="result-header diet-drawer-head">
-              <h3 id="diet-drawer-title">记录这一餐</h3>
+              <div class="coach-title-row">
+                <span data-coach="man" data-coach-size="36" data-coach-m="32"></span>
+                <h3 id="diet-drawer-title">记录这一餐</h3>
+              </div>
               <button class="diet-drawer-close" id="btn-close-diet-drawer" type="button" aria-label="关闭记录抽屉">✕</button>
             </div>
             <p class="section-hint">同一餐再记一次会先问你覆盖还是合并；外卖食堂查不到的食物可以手动估算</p>
@@ -5210,8 +5227,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
       <div class="tab-content diet-subpanel" id="panel-diet-stats" role="tabpanel" aria-labelledby="tab-diet-stats">
         <div class="feature-card">
-          <div class="result-header">
-            <h3>摄入统计</h3>
+          <div class="result-header diet-stats-head">
+            <div class="coach-title-row">
+              <span data-coach="man" data-coach-size="36" data-coach-m="32"></span>
+              <h3>摄入统计</h3>
+            </div>
             <button class="btn-secondary" id="btn-refresh-diet-stats" type="button">刷新</button>
           </div>
           <div id="diet-stats-pills" class="progress-stats"></div>
@@ -6182,6 +6202,7 @@ async function deleteSavedPlan(planId) {
     if (full) {
       showUndoBar(`已删除「${full.title || full.plan_name || '训练计划'}」`, '撤销', () => {
         autoSavePlan(full).then(ok => {
+          coachReact('tie', 'idle', 'undo');
           if (ok) { loadSavedPlans(); showUndoBar('已恢复这份计划', '', null); }
           else showError('saved-plans-error', '恢复失败：这份计划没有通过交付闸门，无法重新保存。');
         });
@@ -6803,6 +6824,7 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
       // 漏掉这一支的后果不是"少显示一块"——下面那行 `!== 'safe_delivered'`
       // 会让整屏静默留白，用户只看到自己刚才填的东西消失了。
       if (mode === 'plan' && data?.delivery_status === 'emergency_stopped') {
+        coachReact('tie', 'concerned', 'blocked');
         renderEmergencyStop(resultArea, data?.emergency);
         resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
@@ -6810,6 +6832,7 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
       // 安全拒绝：伤病与动作冲突，且替换后仍冲突。后端不再把这类计划送去
       // "等待审核"——本项目没有审核人，等下去只会一直等。
       if (mode === 'plan' && data?.delivery_status === 'safety_blocked') {
+        coachReact('tie', 'concerned', 'blocked');
         renderSafetyBlocked(resultArea, data?.safety);
         resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
@@ -6818,12 +6841,14 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
       // 后端不把这几种送人工审核（审核员补不齐缺失字段），也不会标成
       // safe_delivered，所以必须有自己的一支——否则下面那行会让整屏留白。
       if (mode === 'plan' && data?.delivery_status === 'generation_failed') {
+        coachReact('tie', 'concerned', 'blocked');
         renderGenerationFailed(resultArea, data?.failure, data?.warnings);
         resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
       if (mode === 'plan' && data?.delivery_status !== 'safe_delivered') return;
       renderPlanResult(resultArea, data);
+      coachReact('tie', 'celebrate', 'success', { holdMs: 3000 });
       if (mode === 'plan') {
         // 训练日志的「用上次计划预填」读的就是这份缓存。此前只有读没有写，
         // 那个按钮于是永远不出现。只写安全交付的计划：审核中或急症拦截的
@@ -7642,6 +7667,7 @@ async function generatePlan() {
   activeRequests.plan?.abort();
   const controller = new AbortController(); activeRequests.plan = controller;
   setRequestState('plan', 'loading', '', controller);
+  coachReact('tie', 'thinking', 'thinking');
   showProgress('plan-status');
   document.getElementById('plan-advice')?.replaceChildren();
   document.getElementById('plan-stream')?.replaceChildren();
@@ -7664,6 +7690,7 @@ async function generatePlan() {
       ? (timedOut ? '生成超过 120 秒已自动停止。档案与要求都还在，可以直接重试。' : '已取消生成。档案与要求都还在，随时可以再来一次。')
       : `请求失败: ${e.message}`;
     setRequestState('plan', aborted ? 'cancelled' : 'error', message, controller);
+    coachReact('tie', 'concerned', 'blocked');
   } finally {
     window.clearTimeout(timeoutId);
     if (activeRequests.plan === controller) activeRequests.plan = null;
@@ -7671,6 +7698,7 @@ async function generatePlan() {
 }
 
 function cancelPlanGeneration() {
+  coachReact('tie', 'concerned', 'blocked');
   activeRequests.plan?.abort();
 }
 
