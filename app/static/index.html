@@ -7928,12 +7928,17 @@ async function askQuestion() {
   activeRequests.qa = controller;
   const isCurrent = () => activeRequests.qa === controller;
   setRequestState('qa', 'loading', '', controller);
+  coachReact('zhi', 'thinking', 'thinking');
   const turnState = appendQaTurn('user', question);
   if (!turnState) {
     if (activeRequests.qa === controller) activeRequests.qa = null;
     return;
   }
   const { turn } = turnState;
+  const coachSlot = document.createElement('span');
+  coachSlot.dataset.coach = 'zhi'; coachSlot.dataset.coachSize = '40'; coachSlot.dataset.coachM = '36';
+  turn.classList.add('qa-turn-current', 'has-coach');
+  mountCoach(coachSlot, 'zhi', window.matchMedia('(max-width: 768px)').matches ? 36 : 40);
   const welcome = document.getElementById('qa-welcome');
   if (welcome) welcome.hidden = true;
   const chat = document.getElementById('qa-chat');
@@ -7944,7 +7949,9 @@ async function askQuestion() {
   newButton?.removeAttribute('hidden');
   const ai = el('div', 'chat-ai-bubble', '');
   ai.appendChild(el('span', 'ai-label', 'IRON MIND · 结论')); ai.appendChild(el('span', 'cursor', ''));
-  turn.appendChild(ai);
+  const answerRow = el('div', 'qa-answer-row', '');
+  answerRow.appendChild(coachSlot); answerRow.appendChild(ai);
+  turn.appendChild(answerRow);
   const stage = el('div', 'live-stage', ''); stage.appendChild(el('span', 'dot-pulse', '')); appendText(stage, '正在分析…'); turn.appendChild(stage);
   const detail = el('div', 'stage-detail', ''); turn.appendChild(detail);
   try {
@@ -7957,10 +7964,12 @@ async function askQuestion() {
         if (event === 'stage') { stage.replaceChildren(el('span', 'dot-pulse', '')); appendText(stage, data); }
         else if (event === 'knowledge_done') setText(detail, data?.count ? `依据阶段 · 知识库找到 ${data.count} 篇相关文档` : '依据阶段 · 检索完成');
         else if (event === 'retriever_done') setText(detail, data?.count ? `动作阶段 · 找到 ${data.count} 个相关动作` : '动作阶段 · 检索完成');
-        else if (event === 'answer_chunk') { stage.remove(); detail.remove(); text += data; ai.replaceChildren(el('span', 'ai-label', 'IRON MIND · 结论')); appendText(ai, text); ai.appendChild(el('span', 'cursor', '')); }
+        else if (event === 'answer_chunk') { coachTalk(coachHandles.find((h) => h.coachId === 'zhi' && h.slot.closest('.qa-turn-current'))); stage.remove(); detail.remove(); text += data; ai.replaceChildren(el('span', 'ai-label', 'IRON MIND · 结论')); appendText(ai, text); ai.appendChild(el('span', 'cursor', '')); }
       },
       onTerminal: (event, data) => {
         if (event !== 'done') return;
+        turn.classList.remove('qa-turn-current');
+        coachReact('zhi', 'happy', 'success', { holdMs: 2500 });
         qaTurnCount++;
         if (!text && data?.answer) { stage.remove(); detail.remove(); ai.replaceChildren(el('span', 'ai-label', 'IRON MIND · 结论')); appendText(ai, data.answer); }
         ai.querySelector('.cursor')?.remove();
@@ -7975,6 +7984,8 @@ async function askQuestion() {
     if (isCurrent() && input) input.value = '';
   } catch (e) {
     if (!isCurrent()) return;
+    turn.classList.remove('qa-turn-current');
+    coachReact('zhi', 'concerned', 'blocked');
     if (e.name === 'AbortError') {
       setRequestState('qa', 'cancelled', '请求已取消', controller);
     } else {
@@ -8610,6 +8621,7 @@ function toggleWorkoutSet(index, setIndex, card) {
 
   const wasDone = row.done;
   row.done = !wasDone;
+  if (row.done) coachReact('tie', 'happy', null, { holdMs: 600 });
   node.classList.toggle('is-done', row.done);
   const check = node.querySelector('.set-check');
   if (check) check.setAttribute('aria-pressed', String(row.done));
@@ -8668,6 +8680,7 @@ function stopWorkoutRest(ended) {
   const idleText = bar.querySelector('.workout-rest-idle');
   if (ended) {
     announceRestEnd();
+    coachReact('tie', 'talking', 'rest_end', { holdMs: 2500 });
     bar.classList.add('is-ended');
     if (idleText) idleText.textContent = '休息结束 ✓ 开始下一组';
     // 3 秒后回到空闲文案，并记住这次休息时长——下次不用猜「自动休息」是多久
@@ -8869,6 +8882,10 @@ async function openWorkout(day, planMeta, resume) {
   header.appendChild(headText);
   const clock = el('div', 'workout-clock', '00:00');
   header.appendChild(clock);
+  const coachCorner = el('span', 'coach-corner');
+  coachCorner.dataset.coach = 'tie'; coachCorner.dataset.coachSize = '48'; coachCorner.dataset.coachM = '40';
+  header.appendChild(coachCorner);
+  mountCoach(coachCorner, 'tie', window.matchMedia('(max-width: 768px)').matches ? 40 : 48);
   const closeBtn = el('button', 'workout-close', '×');
   closeBtn.type = 'button';
   closeBtn.setAttribute('aria-label', '退出训练');
@@ -9175,8 +9192,10 @@ async function finishWorkout() {
     closeWorkout(true);
     switchTab('log');
     showStatus('log-status', `已保存 ${data?.entries_saved ?? completed.length} 个动作，用时 ${durationMin} 分钟。`);
+    coachReact('tie', 'celebrate', 'success', { holdMs: 3000 });
     loadLogHistory();
   } catch (e) {
+    coachReact('tie', 'concerned', 'blocked');
     if (workoutState) {
       // 保存失败进度也不丢：草稿落盘，可以重试，也可以之后从横幅续练。
       persistWorkoutDraft();
@@ -10368,6 +10387,7 @@ async function generateDietPlan() {
   // 无流式的长请求必须有超时出口：配餐+审查最坏要几十秒，不能让用户无限等。
   const timeout = setTimeout(() => controller.abort(), 60000);
   setBusy('btn-generate-diet', true, '正在搭配食物…');
+  coachReact('man', 'thinking', 'thinking');
   showStatus('diet-status', '正在按你的目标计算热量、挑选食物并做安全检查，通常需要半分钟左右。');
   area?.replaceChildren();
   area?.appendChild(dietSkeleton());
@@ -10393,12 +10413,14 @@ async function generateDietPlan() {
     showStatus('diet-status', '');
     renderDietTerminal(area, data);
     if (data.delivery_status === 'safe_delivered') {
+      coachReact('man', 'celebrate', 'success', { holdMs: 3000 });
       lastDietPlan = data;
       // 守卫先行：只有安全交付的计划才进历史（被扣下/拒绝的 days 为空）。
       if (await autoSaveDietPlan(data)) appendDietSaveBar(area);
     }
   } catch (e) {
     showStatus('diet-status', '');
+    coachReact('man', 'concerned', 'blocked');
     if (e.name === 'AbortError') {
       showError('diet-error', '请求已取消或超过 60 秒未完成。可以直接再试一次。');
     } else {
@@ -10416,6 +10438,7 @@ async function generateDietPlan() {
 function renderDietTerminal(container, data) {
   if (!container) return;
   const status = data?.delivery_status;
+  if (status !== 'safe_delivered') coachReact('man', 'concerned', 'blocked');
   if (status === 'safe_delivered') { renderDietResult(container, data); return; }
   if (status === 'emergency_stopped') { renderEmergencyStop(container, data.emergency); return; }
   if (status === 'diet_crisis_stopped') { renderDietCrisisStop(container, data.crisis); return; }
@@ -10827,6 +10850,7 @@ async function deleteSavedDietPlan(planId) {
     if (full) {
       showUndoBar(`已删除「${full.title || full.plan_name || '饮食计划'}」`, '撤销', () => {
         autoSaveDietPlan(full).then(ok => {
+          coachReact('man', 'idle', 'undo');
           if (ok) { loadSavedDietPlans(); showUndoBar('已恢复这份饮食计划', '', null); }
           else showDietPlanNotice('恢复失败：只能保存已交付的饮食计划');
         });
@@ -11143,6 +11167,7 @@ function buildOverwriteBar(existing, pending, onChoose) {
 }
 
 function showDietOverwriteBar(existing, pending) {
+  coachReact('man', 'thinking');
   const slot = document.getElementById('diet-overwrite-slot');
   if (!slot) return;
   slot.replaceChildren(buildOverwriteBar(existing, pending, payload => {
@@ -11157,6 +11182,7 @@ function hideDietOverwriteBar() {
 function dietLogUndoSnackbar(payload, existing, logId) {
   if (existing) {
     showUndoBar(`已覆盖${payload.meal_type}（原 ${Math.round(existing.kcal || 0)} kcal）`, '撤销覆盖', () => {
+      coachReact('man', 'idle', 'undo');
       const body = {
         log_date: existing.log_date, meal_type: existing.meal_type,
         foods: toSubmitFoods(existing.foods), notes: existing.notes || '',
@@ -11169,6 +11195,7 @@ function dietLogUndoSnackbar(payload, existing, logId) {
     });
   } else if (logId != null) {
     showUndoBar(`已记录${payload.meal_type} · ${payload.log_date}`, '撤销', () => {
+      coachReact('man', 'idle', 'undo');
       fetch(`/api/diet-logs/${logId}?athlete_key=${encodeURIComponent(athleteKey)}`, { method: 'DELETE' })
         .then(r => { if (!r.ok) throw new Error('删除失败'); return loadDietLogHistory(); })
         .then(() => showUndoBar('已撤销这条记录', '', null))
@@ -11216,7 +11243,9 @@ async function submitDietLog(payload, existing) {
     await loadDietLogHistory();
     closeDietDrawer();
     dietLogUndoSnackbar(payload, existing, data.log_id);
+    coachReact('man', 'happy', 'success', { holdMs: 2000 });
   } catch (e) {
+    coachReact('man', 'concerned', 'blocked');
     highlightDietRowError(e);
     showError('diet-log-error', e.message || '记录失败');
   } finally {
@@ -11808,6 +11837,19 @@ if (document.readyState === 'loading') {
 } else {
   initTrainingTabs();
 }
+
+var coachHandles = [];
+function coachReact() {}
+function coachTalk() {}
+function mountCoach() { return null; }
+function setCoachState() {}
+window.addEventListener('load', () => {
+  fetch('/static/coach.js').then((r) => r.text()).then((code) => {
+    const s = document.createElement('script');
+    s.textContent = code;
+    document.body.appendChild(s);
+  }).catch(() => {});
+});
 
 </script>
 </body>

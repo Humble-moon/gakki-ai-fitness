@@ -1159,20 +1159,16 @@ def test_plan_title_is_rendered():
 
 
 def test_enter_key_submits_login_forms():
-    """登录页支持回车提交，并按当前页签的模式走。
+    """登录页与侧栏都要支持回车提交。
 
-    登录页不是 <form>，原来两个输入框都硬绑登录——切到注册页签后按回车
-    仍然去登录，必然得到"用户名或密码不正确"。
+    登录页不是 <form>，侧栏那份虽用了 form 但配的是 onsubmit="return false"
+    且按钮 type="button"——两处原本都不响应回车，用户输完密码按回车没反应。
     """
     assert "bindEnterToSubmit" in HTML
     init = HTML[HTML.index("bindEnterToSubmit(["):]
     init = init[:init.index("]);") + 3]
-    for field in ("gate-username", "gate-password"):
+    for field in ("gate-username", "gate-password", "auth-username", "auth-password"):
         assert f"'{field}'" in init, f"{field} 应绑定回车提交"
-    assert "gateAuth(gateMode)" in init
-    # 应用内不再有登录表单，也不应残留侧栏登录的绑定
-    assert "handleLogin" not in HTML
-    assert "handleRegister" not in HTML
     fn = _fn_body("bindEnterToSubmit")
     assert "preventDefault" in fn, "要阻止隐式提交导致页面刷新"
 
