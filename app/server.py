@@ -1046,41 +1046,13 @@ def export_user_data(athlete_key: str = "", session_id: Optional[str] = None,
     return payload
 
 
-@app.delete("/api/user-data")
-def delete_user_data(athlete_key: str = "", confirm: str = "",
-                     session_id: Optional[str] = None,
-                     principal: Principal = Depends(get_current_principal)):
-    """删除该身份名下的全部个人数据。
+def purge_owner_data(athlete_key: str, session_id: str | None = None) -> dict:
+    """删除某个身份名下的全部数据，返回逐项结果。
 
-    **不可逆操作**，因此要求显式传 ``confirm=DELETE``——一个拼错的请求
-    不该把用户几个月的训练记录抹掉。
-
-    账号场景下这是破坏性最强的端点：不校验归属的话，任何登录用户传一个
-    受害者 key 就能删光他人数据。因此登录后一律以登录身份为准，客户端
-    传来的 athlete_key 被忽略。游客模式沿用自证式 key（本机数据本机可见），
-    这条审计日志记录实际删除的主体，便于事后追溯。
-
-    删除范围与导出对齐（训练日志 / 体测记录 / 已保存计划 / 饮食计划 /
-    饮食记录 / 长期记忆 / 会话）。
-    **不做部分成功**：任一步抛错都如实返回失败与已完成的部分，不谎报"已全部删除"。
+    从 delete_user_data 里抽出来，让「账号注销」复用同一套删除范围：
+    两处各写一份，早晚会漏掉后来新增的数据类型。session_id 为空时按身份
+    前缀清会话——注销场景拿不到历史会话 ID。
     """
-    if not athlete_key and not principal.is_authenticated:
-        return JSONResponse(status_code=400, content={
-            "error": "athlete_key_required",
-            "message": "必须提供身份信息才能定位你的数据。",
-        })
-    if confirm != "DELETE":
-        return JSONResponse(status_code=400, content={
-            "error": "confirmation_required",
-            "message": "删除不可恢复。请带上 confirm=DELETE 明确确认。",
-        })
-
-    athlete_key = require_owner_key(principal, athlete_key)
-    # 会话与业务身份同属一份数据，读/删都要走同一命名空间。
-    session_id = scoped_session_id(athlete_key, session_id)
-    logger.warning("[data-rights] 收到删除请求 subject=%s session_id=%s",
-                   athlete_key, session_id or "-")
-
     result: dict = {"athlete_key": athlete_key, "deleted": {}, "errors": {}}
 
     try:
@@ -1142,14 +1114,57 @@ def delete_user_data(athlete_key: str = "", confirm: str = "",
         logger.error("[data-rights] 删除审核工件失败：%s", exc)
         result["errors"]["reviews"] = str(exc)
 
-    if session_id:
-        try:
+    try:
+        if session_id:
             result["deleted"]["conversation_keys"] = orch.conversation.purge(session_id)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("[data-rights] 删除会话失败：%s", exc)
-            result["errors"]["conversation"] = str(exc)
+        else:
+            # 注销账号时拿不到历史 session_id，按身份前缀清掉全部会话。
+            result["deleted"]["conversation_keys"] = orch.conversation.purge_by_owner(athlete_key)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("[data-rights] 删除会话失败：%s", exc)
+        result["errors"]["conversation"] = str(exc)
 
     result["ok"] = not result["errors"]
+    return result
+
+
+@app.delete("/api/user-data")
+def delete_user_data(athlete_key: str = "", confirm: str = "",
+                     session_id: Optional[str] = None,
+                     principal: Principal = Depends(get_current_principal)):
+    """删除该身份名下的全部个人数据。
+
+    **不可逆操作**，因此要求显式传 ``confirm=DELETE``——一个拼错的请求
+    不该把用户几个月的训练记录抹掉。
+
+    账号场景下这是破坏性最强的端点：不校验归属的话，任何登录用户传一个
+    受害者 key 就能删光他人数据。因此登录后一律以登录身份为准，客户端
+    传来的 athlete_key 被忽略。游客模式沿用自证式 key（本机数据本机可见），
+    这条审计日志记录实际删除的主体，便于事后追溯。
+
+    删除范围与导出对齐（训练日志 / 体测记录 / 已保存计划 / 饮食计划 /
+    饮食记录 / 长期记忆 / 会话）。
+    **不做部分成功**：任一步抛错都如实返回失败与已完成的部分，不谎报"已全部删除"。
+    """
+    if not athlete_key and not principal.is_authenticated:
+        return JSONResponse(status_code=400, content={
+            "error": "athlete_key_required",
+            "message": "必须提供身份信息才能定位你的数据。",
+        })
+    if confirm != "DELETE":
+        return JSONResponse(status_code=400, content={
+            "error": "confirmation_required",
+            "message": "删除不可恢复。请带上 confirm=DELETE 明确确认。",
+        })
+
+    athlete_key = require_owner_key(principal, athlete_key)
+    # 会话与业务身份同属一份数据，读/删都要走同一命名空间。
+    session_id = scoped_session_id(athlete_key, session_id)
+    logger.warning("[data-rights] 收到删除请求 subject=%s session_id=%s",
+                   athlete_key, session_id or "-")
+
+    result = purge_owner_data(athlete_key, session_id)
+
     if not result["ok"]:
         result["message"] = "部分数据删除失败，详见 errors。请重试或联系支持。"
     # 删除记录保留在审计表里，且不随这次删除被清掉——否则"删了什么"无从追溯。
@@ -1159,6 +1174,119 @@ def delete_user_data(athlete_key: str = "", confirm: str = "",
                  detail={"deleted": result["deleted"],
                          "errors": sorted(result["errors"])})
     return JSONResponse(status_code=200 if result["ok"] else 500, content=result)
+
+
+# ── 个人资料：昵称与头像 ──
+# 昵称存长期记忆而不是 users 表：游客也要能设置，而游客没有账号行。
+# 头像按 owner_key 摘要落盘，不写数据库。
+class ProfileUpdateRequest(BaseModel):
+    display_name: str = Field("", max_length=40)
+
+
+def _profile_owner(principal: Principal, athlete_key: str) -> Optional[str]:
+    if not athlete_key and not principal.is_authenticated:
+        return None
+    return require_owner_key(principal, athlete_key or None)
+
+
+@app.get("/api/profile")
+def get_profile(athlete_key: str = "",
+                principal: Principal = Depends(get_current_principal)):
+    owner = _profile_owner(principal, athlete_key)
+    if owner is None:
+        return JSONResponse(status_code=400, content={
+            "error": {"code": "MISSING_ATHLETE_KEY", "message": "缺少身份信息"}})
+    from src.storage.avatar_store import has_avatar
+
+    name = ""
+    try:
+        name = str(orch.long_term.get_preferences(owner).get("display_name") or "").strip()
+    except Exception as exc:  # noqa: BLE001 - 昵称读不到不该让页面 500
+        logger.warning("[profile] 读取昵称失败：%s", exc)
+    avatar = has_avatar(owner)
+    return {
+        "display_name": name,
+        "has_avatar": avatar,
+        "avatar_url": "/api/profile/avatar" if avatar else None,
+        "is_authenticated": principal.is_authenticated,
+        "username": principal.username if principal.is_authenticated else None,
+    }
+
+
+@app.patch("/api/profile")
+def update_profile(req: ProfileUpdateRequest, athlete_key: str = "",
+                   principal: Principal = Depends(get_current_principal)):
+    owner = _profile_owner(principal, athlete_key)
+    if owner is None:
+        return JSONResponse(status_code=400, content={
+            "error": {"code": "MISSING_ATHLETE_KEY", "message": "缺少身份信息"}})
+    name = req.display_name.strip()[:40]
+    try:
+        orch.long_term.save_preference(owner, "display_name", name)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[profile] 保存昵称失败：%s", exc)
+        return JSONResponse(status_code=503, content={
+            "error": {"code": "STORAGE_UNAVAILABLE", "message": "暂时无法保存昵称。"}})
+    record_event("profile.updated", actor=owner, target_type="profile",
+                 target_id=owner, detail={"display_name_length": len(name)})
+    return {"ok": True, "display_name": name}
+
+
+@app.post("/api/profile/avatar")
+async def upload_profile_avatar(file: UploadFile = File(...), athlete_key: str = "",
+                                principal: Principal = Depends(get_current_principal)):
+    owner = _profile_owner(principal, athlete_key)
+    if owner is None:
+        return JSONResponse(status_code=400, content={
+            "error": {"code": "MISSING_ATHLETE_KEY", "message": "缺少身份信息"}})
+    from src.storage.avatar_store import MAX_AVATAR_BYTES, save_avatar
+
+    data = await file.read(MAX_AVATAR_BYTES + 1)
+    if len(data) > MAX_AVATAR_BYTES:
+        return JSONResponse(status_code=413, content={
+            "error": {"code": "AVATAR_TOO_LARGE", "message": "头像不能超过 2MB。"}})
+    if not save_avatar(owner, data):
+        return JSONResponse(status_code=400, content={
+            "error": {"code": "AVATAR_INVALID", "message": "只支持 PNG、JPEG 或 WebP 图片。"}})
+    record_event("profile.avatar_updated", actor=owner, target_type="profile",
+                 target_id=owner)
+    return {"ok": True}
+
+
+@app.get("/api/profile/avatar")
+def get_profile_avatar(athlete_key: str = "",
+                       principal: Principal = Depends(get_current_principal)):
+    owner = _profile_owner(principal, athlete_key)
+    if owner is None:
+        return JSONResponse(status_code=400, content={
+            "error": {"code": "MISSING_ATHLETE_KEY", "message": "缺少身份信息"}})
+    from starlette.responses import Response
+
+    from src.storage.avatar_store import load_avatar
+
+    found = load_avatar(owner)
+    if not found:
+        return JSONResponse(status_code=404, content={
+            "error": {"code": "NO_AVATAR", "message": "尚未设置头像。"}})
+    data, mime = found
+    # 前端用 ?v=时间戳 破缓存；这里仍给一个短缓存，避免刷新时重复拉取。
+    return Response(content=data, media_type=mime,
+                    headers={"Cache-Control": "private, max-age=300"})
+
+
+@app.delete("/api/profile/avatar")
+def delete_profile_avatar(athlete_key: str = "",
+                          principal: Principal = Depends(get_current_principal)):
+    owner = _profile_owner(principal, athlete_key)
+    if owner is None:
+        return JSONResponse(status_code=400, content={
+            "error": {"code": "MISSING_ATHLETE_KEY", "message": "缺少身份信息"}})
+    from src.storage.avatar_store import delete_avatar
+
+    removed = delete_avatar(owner)
+    record_event("profile.avatar_deleted", actor=owner, target_type="profile",
+                 target_id=owner, detail={"removed": removed})
+    return {"ok": True, "removed": removed}
 
 
 @app.get("/api/plans")

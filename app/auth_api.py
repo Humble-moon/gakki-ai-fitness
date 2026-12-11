@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from src.audit import record_event
@@ -89,6 +90,22 @@ def get_body_measure_store():
         from src.storage.body_measure_store import BodyMeasureStore
         _body_measure_store = BodyMeasureStore()
     return _body_measure_store
+
+
+def get_diet_plan_store():
+    global _diet_plan_store
+    if _diet_plan_store is None:
+        from src.storage.diet_plan_store import DietPlanStore
+        _diet_plan_store = DietPlanStore()
+    return _diet_plan_store
+
+
+def get_diet_log_store():
+    global _diet_log_store
+    if _diet_log_store is None:
+        from src.storage.diet_log_store import DietLogStore
+        _diet_log_store = DietLogStore()
+    return _diet_log_store
 
 
 def get_long_term_memory():
@@ -294,6 +311,113 @@ def logout(request: Request, response: Response):
     return {"authenticated": False}
 
 
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.post("/password")
+def change_password(body: PasswordChangeRequest,
+                    principal: Principal = Depends(require_authenticated)):
+    """修改当前账号的密码。
+
+    顺序是：先验当前密码，再验新密码强度，最后才写库。失败路径也写审计，
+    但任何密码内容都不落库。
+    """
+    store = get_user_store()
+    if not store.enabled:
+        raise _unavailable()
+    # principal 里没有 password_hash，按用户名回查一次（含哈希）。
+    row = store.find_by_username(principal.username or "")
+    if not row:
+        raise HTTPException(status_code=404, detail={
+            "error": "user_not_found", "message": "账号不存在。"})
+    actor = user_owner_key(principal.user_id)
+    if not auth_mod.verify_password(body.current_password, row["password_hash"]):
+        record_event("auth.password_changed", actor=actor, target_type="user",
+                     target_id=str(row["id"]), outcome="failure",
+                     detail={"reason": "invalid_current_password"})
+        raise HTTPException(status_code=401, detail={
+            "error": "invalid_current_password", "message": "当前密码不正确。"})
+    if len(body.new_password) < 8:
+        raise HTTPException(status_code=400, detail={
+            "error": "weak_password", "message": "新密码至少 8 位。"})
+    if body.current_password == body.new_password:
+        raise HTTPException(status_code=400, detail={
+            "error": "same_password", "message": "新密码不能与当前密码相同。"})
+    try:
+        password_hash = auth_mod.hash_password(body.new_password)
+    except auth_mod.AuthError as exc:
+        raise HTTPException(status_code=400, detail={
+            "error": "weak_password", "message": str(exc)})
+    if not store.update_password(row["id"], password_hash):
+        raise _unavailable()
+    record_event("auth.password_changed", actor=actor, target_type="user",
+                 target_id=str(row["id"]))
+    return {"ok": True}
+
+
+class AccountDeleteRequest(BaseModel):
+    password: str
+    confirm: str
+
+
+@router.delete("/account")
+def delete_account(body: AccountDeleteRequest,
+                   request: Request,
+                   response: Response,
+                   principal: Principal = Depends(require_authenticated)):
+    """注销账号：先清数据，再删账号，最后撤销会话。
+
+    顺序不能反：先删账号会让数据失去归属、再也定位不到。数据清理部分
+    失败时保留账号并如实返回，让用户能重试——已删的部分无法恢复，
+    这一点在响应里说清楚，不谎报成功。
+    """
+    if body.confirm != "DELETE":
+        raise HTTPException(status_code=400, detail={
+            "error": "confirmation_required",
+            "message": "注销不可恢复，请在确认框输入 DELETE。"})
+    store = get_user_store()
+    if not store.enabled:
+        raise _unavailable()
+    row = store.find_by_username(principal.username or "")
+    if not row:
+        raise HTTPException(status_code=404, detail={
+            "error": "user_not_found", "message": "账号不存在。"})
+    owner = user_owner_key(principal.user_id)
+    if not auth_mod.verify_password(body.password, row["password_hash"]):
+        record_event("auth.account_deleted", actor=owner, target_type="user",
+                     target_id=str(row["id"]), outcome="failure",
+                     detail={"reason": "invalid_password"})
+        raise HTTPException(status_code=401, detail={
+            "error": "invalid_password", "message": "密码不正确。"})
+
+    # 延迟导入：server 在本模块加载时还没就绪，运行时它已经完整存在。
+    from app import server as server_module
+
+    result = server_module.purge_owner_data(owner)
+    if result.get("errors"):
+        return JSONResponse(status_code=500, content={
+            "error": {"code": "DATA_PURGE_INCOMPLETE",
+                      "message": "部分数据删除失败，账号尚未注销。请重试。"},
+            "deleted": result.get("deleted", {}),
+            "errors": result.get("errors", {}),
+        })
+
+    from src.storage.avatar_store import delete_avatar
+
+    delete_avatar(owner)
+    if not store.delete_user(row["id"]):
+        raise _unavailable()
+
+    get_session_store().revoke(request.cookies.get(COOKIE_NAME))
+    _clear_session_cookie(response)
+    record_event("auth.account_deleted", actor=owner, target_type="user",
+                 target_id=str(row["id"]),
+                 detail={"deleted": sorted(result.get("deleted", {}))})
+    return {"ok": True, "deleted": result.get("deleted", {})}
+
+
 @router.get("/session")
 def current_session(
     principal: Principal = Depends(get_current_principal),
@@ -420,6 +544,24 @@ def claim_guest_data(
         except Exception as exc:  # noqa: BLE001
             logger.warning("[claim] 体测记录认领失败：%s", exc)
             result["claimed"]["body_measurements_error"] = str(exc)
+
+        try:
+            diet_plans = get_diet_plan_store()
+            diet_plans.ensure_table()
+            if diet_plans.enabled:
+                result["claimed"]["diet_plans"] = diet_plans.rekey(guest_owner, owner)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[claim] 饮食计划认领失败：%s", exc)
+            result["claimed"]["diet_plans_error"] = str(exc)
+
+        try:
+            diet_logs = get_diet_log_store()
+            diet_logs.ensure_table()
+            if diet_logs.enabled:
+                result["claimed"]["diet_logs"] = diet_logs.rekey(guest_owner, owner)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[claim] 饮食记录认领失败：%s", exc)
+            result["claimed"]["diet_logs_error"] = str(exc)
 
         try:
             moved = memory.rekey(guest_owner, owner)

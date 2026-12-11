@@ -272,6 +272,37 @@ class ConversationManager:
                 logging.getLogger(__name__).error("[conversation] 删除 %s 失败：%s", key, exc)
         return deleted
 
+    def purge_by_owner(self, owner_key: str) -> int:
+        """删除某个身份名下的全部会话。
+
+        注销账号时没有历史 session_id 可枚举，只能按归属前缀扫。owner_key
+        会直接进入 SCAN 通配符，所以这里拒绝任何通配字符——否则 `*` 会让
+        一次注销清空所有人的会话。
+        """
+        if (not owner_key or len(owner_key) > 128
+                or any(ch in owner_key for ch in "*?[]")):
+            logger.warning("[conversation] 拒绝非法 owner_key 的批量清理：%r", owner_key)
+            return 0
+        pattern = f"conv:{owner_key}:*"
+        try:
+            keys = [
+                k.decode() if isinstance(k, bytes) else k
+                for k in self.redis.conn.scan_iter(match=pattern, count=50)
+            ]
+        except Exception as exc:  # noqa: BLE001
+            logging.getLogger(__name__).error(
+                "[conversation] 扫描待删 key 失败：%s", exc)
+            raise
+        deleted = 0
+        for key in keys:
+            try:
+                self.redis.delete(key)
+                deleted += 1
+            except Exception as exc:  # noqa: BLE001
+                logging.getLogger(__name__).error(
+                    "[conversation] 删除 %s 失败：%s", key, exc)
+        return deleted
+
     def get_plan_state(self, session_id: str) -> str | None:
         """获取当前会话中的训练计划摘要。
 

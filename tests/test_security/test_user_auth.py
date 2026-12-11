@@ -305,6 +305,20 @@ class InMemoryUserStore:
                         "is_active": row["is_active"]}
         return None
 
+    def update_password(self, user_id, password_hash):
+        for row in self._rows.values():
+            if row["id"] == user_id:
+                row["password_hash"] = password_hash
+                return True
+        return False
+
+    def delete_user(self, user_id):
+        for name, row in list(self._rows.items()):
+            if row["id"] == user_id:
+                del self._rows[name]
+                return True
+        return False
+
 
 @pytest.fixture
 def authed_client(monkeypatch):
@@ -691,3 +705,116 @@ def test_rate_limit_exempts_static_assets():
     mw = RateLimitMiddleware(app=None, requests_per_minute=60)
     assert any(p.startswith("/static") for p in mw.exempt_prefixes), \
         "静态资源必须豁免限流"
+
+
+def test_change_password_requires_current_password(authed_client):
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "dave", "password": "password1234"})
+    bad = client.post("/api/auth/password", json={
+        "current_password": "wrong-password", "new_password": "newpassword123"})
+    assert bad.status_code == 401
+    assert bad.json()["detail"]["error"] == "invalid_current_password"
+
+
+def test_change_password_switches_hash_and_invalidates_old(authed_client):
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "erin", "password": "password1234"})
+    ok = client.post("/api/auth/password", json={
+        "current_password": "password1234", "new_password": "newpassword123"})
+    assert ok.status_code == 200
+
+    client.post("/api/auth/logout")
+    assert client.post("/api/auth/login", json={
+        "username": "erin", "password": "password1234"}).status_code == 401
+    assert client.post("/api/auth/login", json={
+        "username": "erin", "password": "newpassword123"}).status_code == 200
+
+
+def test_change_password_rejects_short_and_identical(authed_client):
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "frank", "password": "password1234"})
+    short = client.post("/api/auth/password", json={
+        "current_password": "password1234", "new_password": "short"})
+    assert short.status_code == 400
+    assert short.json()["detail"]["error"] == "weak_password"
+    same = client.post("/api/auth/password", json={
+        "current_password": "password1234", "new_password": "password1234"})
+    assert same.status_code == 400
+    assert same.json()["detail"]["error"] == "same_password"
+
+
+def test_change_password_requires_login(authed_client):
+    client, _ = authed_client
+    resp = client.post("/api/auth/password", json={
+        "current_password": "any-password", "new_password": "newpassword123"})
+    assert resp.status_code == 401
+
+
+def test_delete_account_requires_password(authed_client, monkeypatch):
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "zoe", "password": "password1234"})
+    from app import server
+
+    monkeypatch.setattr(
+        server, "purge_owner_data",
+        lambda owner, session_id=None: {"deleted": {}, "errors": {}})
+    bad = client.request("DELETE", "/api/auth/account", json={
+        "password": "wrong-password", "confirm": "DELETE"})
+    assert bad.status_code == 401
+    assert bad.json()["detail"]["error"] == "invalid_password"
+
+
+def test_delete_account_purges_then_removes_user(authed_client, monkeypatch):
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "yan", "password": "password1234"})
+    from app import server
+
+    called = {}
+
+    def fake_purge(owner, session_id=None):
+        called["owner"] = owner
+        return {"deleted": {"training_logs": 1}, "errors": {}}
+
+    monkeypatch.setattr(server, "purge_owner_data", fake_purge)
+    resp = client.request("DELETE", "/api/auth/account", json={
+        "password": "password1234", "confirm": "DELETE"})
+    assert resp.status_code == 200
+    assert called["owner"] == "u:1"
+    assert client.get("/api/auth/session").json()["authenticated"] is False
+    # 账号已删除，旧密码不能再登录
+    assert client.post("/api/auth/login", json={
+        "username": "yan", "password": "password1234"}).status_code == 401
+
+
+def test_delete_account_stops_when_purge_incomplete(authed_client, monkeypatch):
+    """数据没删干净就不删账号——否则数据失去归属，再也定位不到。"""
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "xu", "password": "password1234"})
+    from app import server
+
+    monkeypatch.setattr(
+        server, "purge_owner_data",
+        lambda owner, session_id=None: {
+            "deleted": {}, "errors": {"plans": "db down"}})
+    resp = client.request("DELETE", "/api/auth/account", json={
+        "password": "password1234", "confirm": "DELETE"})
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "DATA_PURGE_INCOMPLETE"
+    # 账号仍在，登录态保留，用户可重试
+    assert client.get("/api/auth/session").json()["authenticated"] is True
+
+
+def test_delete_account_requires_confirmation(authed_client):
+    client, _ = authed_client
+    client.post("/api/auth/register",
+                json={"username": "wen", "password": "password1234"})
+    resp = client.request("DELETE", "/api/auth/account", json={
+        "password": "password1234", "confirm": "nope"})
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["error"] == "confirmation_required"

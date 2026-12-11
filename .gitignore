@@ -33,3 +33,6 @@ output/
 
 # 对比脚本的临时产物（含模型原始输出，不作为仓库事实）
 eval/qa_path_compare.json
+
+# 头像按身份摘要落盘，属于运行数据
+data/avatars/

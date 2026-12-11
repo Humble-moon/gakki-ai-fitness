@@ -23,6 +23,134 @@
   });
 </script>
 <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet"></noscript>
+<!-- 个人中心：桌面居中浮层，窄屏全屏。账号、数据与注销都在这里。 -->
+<div class="profile-overlay" id="profile-overlay" hidden>
+  <div class="profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profile-name">
+    <button class="profile-close" type="button" id="profile-close" aria-label="关闭">×</button>
+
+    <header class="profile-hero">
+      <div class="profile-avatar" id="profile-avatar">
+        <img id="profile-avatar-img" alt="" hidden>
+        <span id="profile-avatar-fallback">游</span>
+        <button class="profile-avatar-edit" type="button" id="profile-avatar-btn" aria-label="更换头像">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </button>
+        <input type="file" id="profile-avatar-input" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+      <h2 id="profile-name">游客模式</h2>
+      <p class="profile-meta" id="profile-meta">数据只保存在本机浏览器</p>
+      <div class="profile-stats">
+        <div><strong id="profile-sessions">0</strong><span>训练次数</span></div>
+        <div><strong id="profile-volume">0</strong><span>总容量 kg</span></div>
+        <div><strong id="profile-recent">0</strong><span>近 4 周</span></div>
+      </div>
+    </header>
+
+    <div class="profile-body">
+      <div class="profile-status" id="profile-status" role="status"></div>
+
+      <section class="profile-group">
+        <h3>账号</h3>
+        <button class="profile-row" type="button" id="profile-name-row">
+          <span class="profile-row-label">昵称</span>
+          <span class="profile-row-value" id="profile-name-value">未设置</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="profile-editor" id="profile-name-editor" hidden>
+          <input id="profile-name-input" type="text" maxlength="20" placeholder="给自己起个名字">
+          <div class="profile-editor-actions">
+            <button class="btn-secondary" type="button" id="profile-name-save">保存</button>
+            <button class="btn-secondary" type="button" id="profile-name-cancel">取消</button>
+          </div>
+        </div>
+
+        <button class="profile-row" type="button" id="profile-password-row" hidden>
+          <span class="profile-row-label">修改密码</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="profile-editor" id="profile-password-editor" hidden>
+          <div class="field">
+            <label for="profile-current-password">当前密码</label>
+            <input id="profile-current-password" type="password" autocomplete="current-password">
+          </div>
+          <div class="field">
+            <label for="profile-new-password">新密码</label>
+            <input id="profile-new-password" type="password" autocomplete="new-password" placeholder="至少 8 位">
+          </div>
+          <div class="profile-editor-actions">
+            <button class="btn-secondary" type="button" id="profile-password-save">保存</button>
+            <button class="btn-secondary" type="button" id="profile-password-cancel">取消</button>
+          </div>
+        </div>
+
+        <button class="profile-row" type="button" id="claim-offer" hidden onclick="handleClaim()">
+          <span class="profile-row-label">认领本机游客记录</span>
+          <span class="profile-row-value">迁到当前账号</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+
+        <button class="profile-row" type="button" id="profile-login-row"
+                onclick="closeProfile(); returnToAuthGate();">
+          <span class="profile-row-label">登录或注册</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <button class="profile-row" type="button" id="profile-logout-row" hidden>
+          <span class="profile-row-label">退出登录</span>
+        </button>
+      </section>
+
+      <section class="profile-group">
+        <h3>数据</h3>
+        <button class="profile-row" type="button" id="profile-export-row">
+          <span class="profile-row-label">导出我的数据</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <button class="profile-row profile-row-danger" type="button" id="profile-delete-row">
+          <span class="profile-row-label">删除全部数据</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="profile-confirm" id="profile-delete-confirm" hidden>
+          <p>训练日志、体测、计划、记忆与上传文档都会清空，无法恢复。</p>
+          <div class="profile-confirm-row">
+            <input id="profile-delete-input" type="text" autocomplete="off" placeholder="输入 DELETE 确认">
+            <button class="btn-secondary profile-danger-btn" type="button" id="profile-delete-confirm-btn">确认删除</button>
+            <button class="btn-secondary" type="button" id="profile-delete-cancel">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-group" id="profile-danger-group" hidden>
+        <h3>危险操作</h3>
+        <button class="profile-row profile-row-danger" type="button" id="profile-account-row">
+          <span class="profile-row-label">注销账号</span>
+          <span class="profile-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="profile-confirm" id="profile-account-confirm" hidden>
+          <p>账号与全部数据将被永久删除。请输入密码和用户名确认。</p>
+          <div class="field">
+            <label for="profile-account-password">密码</label>
+            <input id="profile-account-password" type="password" autocomplete="current-password">
+          </div>
+          <div class="field">
+            <label for="profile-account-confirm-name">用户名</label>
+            <input id="profile-account-confirm-name" type="text" autocomplete="off"
+                   placeholder="再输入一次用户名">
+          </div>
+          <div class="profile-confirm-row">
+            <button class="btn-secondary profile-danger-btn" type="button" id="profile-account-confirm-btn">确认注销</button>
+            <button class="btn-secondary" type="button" id="profile-account-cancel">取消</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+
 <script>
 /* 首帧状态判定：本机有放行标记（游客或上次登录）就直接显示应用。
 
@@ -1151,6 +1279,266 @@ body {
   .workout-set-row input { font-size: 16px; min-height: 48px; }
   .set-check { width: 44px; height: 44px; }
   .workout-footer { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+}
+
+/* ── 账号入口（侧栏左下角）── */
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.account-card:hover { background: var(--bg-card-hover); border-color: var(--steel); }
+.account-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.account-avatar {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--forge-amber-dim);
+  color: var(--accent-ink);
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.account-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.account-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--chalk);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-hint {
+  font-size: 11px;
+  color: var(--chalk-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-more { color: var(--chalk-faint); font-size: 16px; letter-spacing: 1px; }
+.account-block.is-account .account-avatar { background: var(--accent-strong); color: var(--on-accent); }
+
+/* ── 个人中心 ── */
+.profile-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 20, 22, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: workoutFade 0.18s var(--ease-out);
+}
+.profile-sheet {
+  position: relative;
+  width: min(680px, 100%);
+  max-height: min(90vh, 960px);
+  overflow-y: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--steel);
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+  animation: workoutRise 0.22s var(--ease-out);
+  overscroll-behavior: contain;
+}
+.profile-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--chalk-dim);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.profile-close:hover { color: var(--chalk); background: #fff; }
+.profile-hero {
+  padding: 30px 24px 22px;
+  text-align: center;
+  background: linear-gradient(165deg, #fff3e8 0%, #fffaf5 45%, var(--bg-elevated) 100%);
+  border-bottom: 1px solid var(--steel);
+}
+.profile-avatar {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
+  color: var(--accent-ink);
+  font-family: var(--font-heading);
+  font-size: 36px;
+  font-weight: 700;
+}
+.profile-avatar > img,
+.profile-avatar > span {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profile-avatar-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--bg-elevated);
+  border-radius: 50%;
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.profile-avatar-edit svg { width: 15px; height: 15px; }
+.profile-hero h2 { margin: 0 0 4px; font-size: 22px; }
+.profile-meta { margin: 0; font-size: 13px; color: var(--chalk-dim); }
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+.profile-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.profile-stats strong { font-family: var(--font-mono); font-size: 19px; color: var(--chalk); }
+.profile-stats span { font-size: 11px; color: var(--chalk-faint); }
+.profile-body { padding: 8px 20px 24px; }
+.profile-status { min-height: 18px; margin: 6px 2px; font-size: 12px; color: var(--accent-ink); }
+.profile-group {
+  margin-top: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--steel);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.profile-group h3 {
+  margin: 0;
+  padding: 12px 16px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chalk-faint);
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 16px;
+  border: none;
+  border-top: 1px solid var(--steel);
+  background: transparent;
+  color: var(--chalk);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.profile-row:hover { background: var(--bg-card-hover); }
+.profile-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.profile-row-label { font-size: 14px; font-weight: 500; }
+.profile-row-value {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--chalk-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-row-chevron { color: var(--chalk-faint); font-size: 16px; }
+.profile-row-danger .profile-row-label { color: var(--danger); }
+.profile-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--steel);
+  background: var(--bg-elevated);
+}
+.profile-editor input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--bg-deep);
+  border: 1px solid var(--steel-light);
+  border-radius: var(--radius-sm);
+  color: var(--chalk);
+  font-size: 14px;
+}
+.profile-editor-actions { display: flex; gap: 8px; }
+.profile-confirm {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--steel);
+  background: rgba(220, 38, 38, 0.04);
+}
+.profile-confirm p { margin: 0 0 10px; font-size: 12px; line-height: 1.6; color: var(--danger); }
+.profile-confirm .field { margin-bottom: 10px; }
+.profile-confirm-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-confirm-row input {
+  flex: 1 1 160px;
+  min-height: 38px;
+  padding: 6px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--steel-light);
+  border-radius: var(--radius-sm);
+  color: var(--chalk);
+  font-size: 13px;
+}
+.profile-danger-btn { color: var(--danger); }
+.profile-danger-btn:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: rgba(220, 38, 38, 0.06);
+}
+@media (max-width: 767px) {
+  .profile-overlay { padding: 0; align-items: stretch; }
+  .profile-sheet {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+  .profile-hero { padding: 34px 20px 20px; }
+  .profile-body { padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .profile-row { min-height: 54px; }
 }
 
 /* ── Tabs: Industrial Gauge Style ── */
@@ -4651,57 +5039,22 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       ▸ 生成计划
     </button>
 
-    <!-- 账号区：放最底部。
-         它原本在品牌正下方、占 110px，还是一个卡片里套一个描边按钮——
-         双重边框。但登录是一次性动作，把侧栏最贵的位置留给它，等于让
-         主流程（填档案 → 生成计划）往下挤。移到底部压成一行：动作挤在
-         身份右边，说明折到第二行。 -->
+    <!-- 账号区：左下角固定入口，点击打开个人中心。
+         头像 + 名字 + 一行状态，整块可点。登录/注册只在登录页，
+         这里不做应用内的账号操作。 -->
     <div class="account-block" id="account-block">
-      <div class="account-state" id="account-state" aria-live="polite">
-        <span class="account-dot" aria-hidden="true"></span>
-        <span class="account-label" id="account-label">游客模式</span>
-        <!-- 动作和身份同一个 grid：挤在右侧同一行，不另占高度。
-             它曾经是这个 grid 的兄弟节点，于是 CSS 里的
-             `grid-column: 3; grid-row: 1` 从来没生效过——动作被甩到
-             第三行，孤零零挂在左下角，和上面的文字对不齐。 -->
-        <div class="account-actions" id="account-actions">
-          <button class="account-btn" type="button" id="btn-show-login"
-                  aria-expanded="false" aria-controls="auth-form"
-                  onclick="toggleAuthForm(this)">登录 / 注册</button>
-          <button class="account-btn" type="button" id="btn-logout"
-                  hidden onclick="handleLogout()">退出登录</button>
-        </div>
-        <span class="account-hint" id="account-hint">数据只保存在本机浏览器</span>
-      </div>
-
-      <form class="auth-form" id="auth-form" hidden onsubmit="return false;">
-        <div class="field">
-          <label for="auth-username">用户名</label>
-          <input id="auth-username" type="text" autocomplete="username"
-                 placeholder="2 个字符以上">
-        </div>
-        <div class="field">
-          <label for="auth-password">密码</label>
-          <input id="auth-password" type="password" autocomplete="current-password"
-                 placeholder="至少 8 位">
-        </div>
-        <div class="auth-actions">
-          <button class="account-btn" type="button" id="btn-login"
-                  onclick="handleLogin()">登录</button>
-          <button class="account-btn account-btn-quiet" type="button" id="btn-register"
-                  onclick="handleRegister()">注册新账号</button>
-        </div>
-        <div class="claim-offer" id="claim-offer" hidden>
-          <span class="claim-text">本机还有游客时期的记录</span>
-          <button class="account-btn account-btn-quiet" type="button"
-                  id="btn-claim" onclick="handleClaim()">认领到账号</button>
-        </div>
-        <div class="auth-status" id="auth-status" role="alert"></div>
-        <p class="auth-note">
-          登录后训练档案、长期记忆与训练日志都归到账号名下，
-          换设备也能找回。账号为本机演示级，请勿使用真实密码。
-        </p>
-      </form>
+      <button class="account-card" type="button" id="account-card"
+              onclick="openProfile()" aria-haspopup="dialog" aria-controls="profile-overlay">
+        <span class="account-avatar" aria-hidden="true">
+          <img id="account-avatar-img" alt="" hidden>
+          <span id="account-avatar-fallback">游</span>
+        </span>
+        <span class="account-text">
+          <span class="account-label" id="account-label">游客模式</span>
+          <span class="account-hint" id="account-hint">数据只保存在本机</span>
+        </span>
+        <span class="account-more" aria-hidden="true">⋯</span>
+      </button>
     </div>
   </aside>
 
@@ -5560,31 +5913,6 @@ const DEMO_ATHLETE_KEY = 'demo-athlete';
 // 它是日后把本机游客数据认领到账号名下的凭据。
 let currentUser = null;
 
-function toggleAuthForm(button) {
-  const form = document.getElementById('auth-form');
-  if (!form) return;
-  const opening = form.hidden;
-  form.hidden = !opening;
-  if (button) button.setAttribute('aria-expanded', String(opening));
-  if (opening) document.getElementById('auth-username')?.focus();
-}
-
-function setAuthStatus(message, kind) {
-  const el = document.getElementById('auth-status');
-  if (!el) return;
-  el.textContent = message || '';
-  if (kind) el.dataset.kind = kind; else delete el.dataset.kind;
-}
-
-// 提交期间禁用按钮：登录与注册都会做一次 scrypt（约 80ms）与一次网络往返，
-// 未禁用时用户容易连点，制造并发注册等无谓的错误路径。
-function setAuthBusy(busy) {
-  for (const id of ['btn-login', 'btn-register']) {
-    const el = document.getElementById(id);
-    if (el) el.disabled = busy;
-  }
-}
-
 async function postAuth(path, username, password) {
   const resp = await fetch(path, {
     method: 'POST',
@@ -5629,6 +5957,17 @@ function showAuthGate() {
   // 而下次进来的人大概率是要登录已有账号
   setGateMode('login');
   document.getElementById('gate-username')?.focus();
+}
+
+/* 游客在应用内点「去登录」：清掉本机放行标记，回到登录页。
+   只切界面不清标记的话，刷新一次又会被 <head> 脚本按游客放行，
+   用户会以为自己刚才根本没退出去。 */
+function returnToAuthGate() {
+  try {
+    localStorage.removeItem(GUEST_PASS_KEY);
+    localStorage.removeItem(AUTH_HINT_KEY);
+  } catch (e) {}
+  showAuthGate();
 }
 
 function hideAuthGate() {
@@ -5801,31 +6140,25 @@ function hideWelcomeBanner() {
 function renderSession() {
   const label = document.getElementById('account-label');
   const hint = document.getElementById('account-hint');
-  const logout = document.getElementById('btn-logout');
-  const showLogin = document.getElementById('btn-show-login');
-  const form = document.getElementById('auth-form');
   const block = document.getElementById('account-block');
+  const fallback = document.getElementById('account-avatar-fallback');
 
   if (currentUser) {
-    if (label) label.textContent = `已登录 · ${currentUser.username}`;
-    if (hint) hint.textContent = '档案与记忆已归到账号名下';
-    if (logout) logout.hidden = false;
-    if (showLogin) showLogin.hidden = true;
-    if (form) form.hidden = true;
-    // 圆点变实心橙。状态用形状＋颜色一起表达，不只靠一行小字：
-    // 侧栏底部现在是折叠线附近的位置，扫一眼就能分清游客还是账号态。
+    if (label) label.textContent = currentUser.username;
+    if (hint) hint.textContent = '已登录 · 点击查看个人中心';
     if (block) block.classList.add('is-account');
+    if (fallback) fallback.textContent = String(currentUser.username || '我').slice(0, 1).toUpperCase();
   } else {
     if (label) label.textContent = '游客模式';
-    if (hint) hint.textContent = '数据只保存在本机浏览器';
-    if (logout) logout.hidden = true;
-    if (showLogin) showLogin.hidden = false;
+    if (hint) hint.textContent = '数据只保存在本机';
     if (block) block.classList.remove('is-account');
+    if (fallback) fallback.textContent = '游';
   }
   // 演示数据是共享的固定身份，登录态下切换它会让用户以为自己的数据丢了
   const demoBtn = document.getElementById('btn-load-demo');
   if (demoBtn) demoBtn.hidden = Boolean(currentUser);
   maybeOfferClaim();
+  refreshAccountAvatar();
 }
 
 async function loadSession() {
@@ -5839,52 +6172,6 @@ async function loadSession() {
   }
   renderSession();
   return currentUser;
-}
-
-async function handleLogin() {
-  const username = document.getElementById('auth-username')?.value?.trim() || '';
-  const password = document.getElementById('auth-password')?.value || '';
-  if (!username || !password) { setAuthStatus('请填写用户名与密码', 'error'); return; }
-  setAuthBusy(true);
-  setAuthStatus('登录中…');
-  try {
-    await postAuth('/api/auth/login', username, password);
-    await loadSession();
-    setAuthStatus('');
-    document.getElementById('auth-password').value = '';
-    showStatus('log-status', `已登录为 ${currentUser ? currentUser.username : username}，正在刷新数据…`);
-    refreshUserScopedViews();
-  } catch (e) {
-    setAuthStatus(e.message, 'error');
-  } finally {
-    setAuthBusy(false);
-  }
-}
-
-async function handleRegister() {
-  const username = document.getElementById('auth-username')?.value?.trim() || '';
-  const password = document.getElementById('auth-password')?.value || '';
-  if (!username || !password) { setAuthStatus('请填写用户名与密码', 'error'); return; }
-  if (password.length < 8) { setAuthStatus('密码至少 8 位', 'error'); return; }
-  setAuthBusy(true);
-  setAuthStatus('注册中…');
-  try {
-    await postAuth('/api/auth/register', username, password);
-    await loadSession();
-    document.getElementById('auth-password').value = '';
-    // 注册时自动认领本机游客数据：此刻"这台设备上攒的数据就是本人的"
-    // 这个前提几乎总成立。登录时不这么做（见 handleLogin）。
-    const claimed = await claimLocalGuestData();
-    setAuthStatus('');
-    showStatus('log-status', claimed
-      ? `已创建并登录为 ${currentUser ? currentUser.username : username}，${claimed}`
-      : `已创建并登录为 ${currentUser ? currentUser.username : username}`);
-    refreshUserScopedViews();
-  } catch (e) {
-    setAuthStatus(e.message, 'error');
-  } finally {
-    setAuthBusy(false);
-  }
 }
 
 // 把本机游客身份下的数据挂到当前账号。返回给用户看的一句话，无事可做时返回 ''。
@@ -5922,10 +6209,10 @@ function setClaimOffer(show) {
 }
 
 async function handleClaim() {
-  setAuthStatus('认领中…');
+  setProfileStatus('认领中…');
   const note = await claimLocalGuestData();
   setClaimOffer(false);
-  setAuthStatus(note || '本机没有可认领的游客数据', note ? 'ok' : '');
+  setProfileStatus(note || '本机没有可认领的游客数据');
   refreshUserScopedViews();
 }
 
@@ -5942,7 +6229,7 @@ async function handleLogout() {
     localStorage.removeItem(GUEST_PASS_KEY);
   } catch (e) {}
   renderSession();
-  setAuthStatus('');
+  setProfileStatus('');
   // 注册回执是一次性的：登出后再进来（游客或其他账号）不该还挂着
   // "账号已创建"
   hideWelcomeBanner();
@@ -9337,6 +9624,391 @@ async function copyLogToToday(log) {
   }
 }
 
+
+// ── 个人中心：头像、昵称、数据与注销 ──
+let profileState = { profile: null };
+
+function setProfileStatus(text) {
+  const node = document.getElementById('profile-status');
+  if (node) node.textContent = text || '';
+}
+
+function setProfileText(id, text) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = text;
+}
+
+function toggleProfileRow(id, show) {
+  const node = document.getElementById(id);
+  if (node) node.hidden = !show;
+}
+
+function profileAvatarUrl(profile) {
+  if (!profile || !profile.avatar_url) return '';
+  const base = profile.avatar_url;
+  const sep = base.includes('?') ? '&' : '?';
+  // 换了头像要让浏览器重新取：固定 URL 会被 previous response 的缓存命中。
+  return `${base}${sep}v=${Date.now()}&athlete_key=${encodeURIComponent(athleteKey)}`;
+}
+
+function setAvatarElements(prefix, name, url) {
+  const img = document.getElementById(`${prefix}-avatar-img`);
+  const fallback = document.getElementById(`${prefix}-avatar-fallback`);
+  if (img) {
+    if (url) { img.src = url; img.hidden = false; }
+    else { img.hidden = true; img.removeAttribute('src'); }
+  }
+  if (fallback) {
+    fallback.textContent = String(name || '游').slice(0, 1).toUpperCase();
+    fallback.hidden = Boolean(url);
+  }
+}
+
+async function refreshAccountAvatar() {
+  if (!athleteKey) return;
+  try {
+    const resp = await fetch(`/api/profile?athlete_key=${encodeURIComponent(athleteKey)}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    profileState.profile = data;
+    const name = data.display_name || currentUser?.username || '游客';
+    setAvatarElements('account', name, profileAvatarUrl(data));
+    const label = document.getElementById('account-label');
+    if (label && data.display_name) label.textContent = data.display_name;
+  } catch (e) {
+    // 头像与昵称是增强项：拿不到就保持首字占位，不影响使用。
+  }
+}
+
+function openProfile() {
+  const overlay = document.getElementById('profile-overlay');
+  if (!overlay) return;
+  resetProfileEditors();
+  overlay.hidden = false;
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', onProfileKeydown);
+  loadProfile();
+}
+
+function closeProfile() {
+  const overlay = document.getElementById('profile-overlay');
+  if (overlay) overlay.hidden = true;
+  document.body.style.overflow = '';
+  document.removeEventListener('keydown', onProfileKeydown);
+  resetProfileEditors();
+}
+
+function onProfileKeydown(event) {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeProfile();
+  }
+}
+
+function resetProfileEditors() {
+  ['profile-name-editor', 'profile-password-editor',
+   'profile-delete-confirm', 'profile-account-confirm'].forEach(id => {
+    const node = document.getElementById(id);
+    if (node) node.hidden = true;
+  });
+  setProfileStatus('');
+}
+
+async function loadProfile() {
+  setProfileStatus('');
+  try {
+    const [profileResp, statsResp] = await Promise.all([
+      fetch(`/api/profile?athlete_key=${encodeURIComponent(athleteKey)}`),
+      fetch(`/api/training-stats?athlete_key=${encodeURIComponent(athleteKey)}&weeks=52`),
+    ]);
+    const profile = profileResp.ok ? await profileResp.json() : {};
+    const stats = statsResp.ok ? await statsResp.json() : {};
+    profileState.profile = profile;
+    renderProfile(profile, stats);
+  } catch (e) {
+    renderProfile({}, {});
+  }
+}
+
+function recentSessionCount(weekly) {
+  return (Array.isArray(weekly) ? weekly : []).slice(-4)
+    .reduce((sum, row) => sum + (Number(row.sessions) || 0), 0);
+}
+
+function renderProfile(profile, stats) {
+  const loggedIn = Boolean(currentUser);
+  const displayName = String(profile?.display_name || '').trim();
+  const accountName = currentUser?.username || '';
+  const name = displayName || accountName || '游客';
+
+  setProfileText('profile-name', name);
+  setProfileText('profile-meta', loggedIn
+    ? `已登录 · ${accountName}`
+    : '游客模式 · 数据只保存在本机浏览器');
+  setProfileText('profile-name-value', displayName || '未设置');
+
+  const url = profileAvatarUrl(profile);
+  setAvatarElements('profile', name, url);
+  setAvatarElements('account', name, url);
+  // 侧栏显示昵称而不是登录名——昵称才是用户想看到的那个称呼。
+  const accountLabel = document.getElementById('account-label');
+  if (accountLabel) accountLabel.textContent = displayName || accountName || '游客模式';
+
+  const totals = stats?.totals || {};
+  setProfileText('profile-sessions', String(totals.sessions ?? 0));
+  setProfileText('profile-volume',
+    Math.round(Number(totals.volume) || 0).toLocaleString('zh-CN'));
+  setProfileText('profile-recent', String(recentSessionCount(stats?.weekly)));
+
+  toggleProfileRow('profile-password-row', loggedIn);
+  toggleProfileRow('profile-logout-row', loggedIn);
+  toggleProfileRow('profile-login-row', !loggedIn);
+  toggleProfileRow('profile-danger-group', loggedIn);
+}
+
+function editProfileName() {
+  const editor = document.getElementById('profile-name-editor');
+  const input = document.getElementById('profile-name-input');
+  if (!editor || !input) return;
+  input.value = profileState.profile?.display_name || '';
+  editor.hidden = false;
+  input.focus();
+}
+
+async function saveProfileName() {
+  const input = document.getElementById('profile-name-input');
+  const value = (input?.value || '').trim();
+  if (!value) {
+    setProfileStatus('昵称不能为空。');
+    return;
+  }
+  setProfileStatus('保存中…');
+  try {
+    const resp = await fetch(
+      `/api/profile?athlete_key=${encodeURIComponent(athleteKey)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: value }),
+      });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error((data.error && data.error.message) || '保存失败');
+    document.getElementById('profile-name-editor').hidden = true;
+    await loadProfile();
+    setProfileStatus('昵称已保存。');
+  } catch (e) {
+    setProfileStatus(e.message || '保存失败');
+  }
+}
+
+function editProfilePassword() {
+  const editor = document.getElementById('profile-password-editor');
+  if (editor) editor.hidden = false;
+  document.getElementById('profile-current-password')?.focus();
+}
+
+async function saveProfilePassword() {
+  const current = document.getElementById('profile-current-password')?.value || '';
+  const next = document.getElementById('profile-new-password')?.value || '';
+  if (!current || !next) {
+    setProfileStatus('请填写当前密码与新密码。');
+    return;
+  }
+  if (next.length < 8) {
+    setProfileStatus('新密码至少 8 位。');
+    return;
+  }
+  setProfileStatus('正在修改…');
+  try {
+    const resp = await fetch('/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password: current, new_password: next }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      const detail = data.detail || data;
+      throw new Error(detail.message || '修改失败');
+    }
+    document.getElementById('profile-current-password').value = '';
+    document.getElementById('profile-new-password').value = '';
+    document.getElementById('profile-password-editor').hidden = true;
+    setProfileStatus('密码已修改，下次登录使用新密码。');
+  } catch (e) {
+    setProfileStatus(e.message || '修改失败');
+  }
+}
+
+function cropSquareImage(file, size) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      const side = Math.min(image.width, image.height);
+      const sx = (image.width - side) / 2;
+      const sy = (image.height - side) / 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext('2d').drawImage(image, sx, sy, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(objectUrl);
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error('图片处理失败'));
+      }, 'image/webp', 0.92);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('无法读取这张图片'));
+    };
+    image.src = objectUrl;
+  });
+}
+
+async function handleAvatarPicked(event) {
+  const input = event.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    setProfileStatus('只支持 PNG、JPEG 或 WebP 图片。');
+    return;
+  }
+  setProfileStatus('正在处理头像…');
+  try {
+    const blob = await cropSquareImage(file, 256);
+    const form = new FormData();
+    form.append('file', blob, 'avatar.webp');
+    const resp = await fetch(
+      `/api/profile/avatar?athlete_key=${encodeURIComponent(athleteKey)}`,
+      { method: 'POST', body: form });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error((data.error && data.error.message) || '上传失败');
+    await loadProfile();
+    setProfileStatus('头像已更新。');
+  } catch (e) {
+    setProfileStatus(e.message || '上传失败');
+  }
+}
+
+async function exportProfileData() {
+  setProfileStatus('正在准备导出…');
+  try {
+    const resp = await fetch(
+      `/api/user-data/export?athlete_key=${encodeURIComponent(athleteKey)}`);
+    if (!resp.ok) throw new Error('导出失败');
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ironmind-data-${todayLocalIso()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setProfileStatus('已开始下载。');
+  } catch (e) {
+    setProfileStatus(e.message || '导出失败');
+  }
+}
+
+async function confirmProfileDeleteData() {
+  const input = document.getElementById('profile-delete-input');
+  if ((input?.value || '').trim() !== 'DELETE') {
+    setProfileStatus('请输入 DELETE 确认。');
+    return;
+  }
+  setProfileStatus('正在删除…');
+  try {
+    const resp = await fetch(
+      `/api/user-data?athlete_key=${encodeURIComponent(athleteKey)}&confirm=DELETE`,
+      { method: 'DELETE' });
+    if (!resp.ok) throw new Error('部分数据删除失败，请重试');
+    document.getElementById('profile-delete-confirm').hidden = true;
+    if (input) input.value = '';
+    setProfileStatus('已删除该身份下的全部数据。');
+    await loadProfile();
+    refreshUserScopedViews();
+  } catch (e) {
+    setProfileStatus(e.message || '删除失败');
+  }
+}
+
+async function confirmProfileDeleteAccount() {
+  if (!currentUser) return;
+  const password = document.getElementById('profile-account-password')?.value || '';
+  const typed = (document.getElementById('profile-account-confirm-name')?.value || '').trim();
+  if (typed !== currentUser.username) {
+    setProfileStatus('用户名不匹配，请输入当前用户名。');
+    return;
+  }
+  setProfileStatus('正在注销…');
+  try {
+    const resp = await fetch('/api/auth/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password, confirm: 'DELETE' }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      const detail = data.detail || data.error || data;
+      throw new Error(detail.message || '注销失败');
+    }
+    closeProfile();
+    currentUser = null;
+    try {
+      localStorage.removeItem(AUTH_HINT_KEY);
+      localStorage.removeItem(GUEST_PASS_KEY);
+    } catch (e) {}
+    renderSession();
+    showAuthGate();
+    setGateStatus('账号已注销，数据已清除。', 'ok');
+  } catch (e) {
+    setProfileStatus(e.message || '注销失败');
+  }
+}
+
+document.getElementById('profile-close')?.addEventListener('click', closeProfile);
+document.getElementById('profile-avatar-btn')?.addEventListener('click',
+  () => document.getElementById('profile-avatar-input')?.click());
+document.getElementById('profile-avatar-input')?.addEventListener('change', handleAvatarPicked);
+document.getElementById('profile-name-row')?.addEventListener('click', editProfileName);
+document.getElementById('profile-name-save')?.addEventListener('click', saveProfileName);
+document.getElementById('profile-name-cancel')?.addEventListener('click', () => {
+  const editor = document.getElementById('profile-name-editor');
+  if (editor) editor.hidden = true;
+});
+document.getElementById('profile-password-row')?.addEventListener('click', editProfilePassword);
+document.getElementById('profile-password-save')?.addEventListener('click', saveProfilePassword);
+document.getElementById('profile-password-cancel')?.addEventListener('click', () => {
+  const editor = document.getElementById('profile-password-editor');
+  if (editor) editor.hidden = true;
+});
+document.getElementById('profile-logout-row')?.addEventListener('click', () => {
+  closeProfile();
+  handleLogout();
+});
+document.getElementById('profile-export-row')?.addEventListener('click', exportProfileData);
+document.getElementById('profile-delete-row')?.addEventListener('click', () => {
+  const box = document.getElementById('profile-delete-confirm');
+  if (box) box.hidden = !box.hidden;
+});
+document.getElementById('profile-delete-confirm-btn')?.addEventListener(
+  'click', confirmProfileDeleteData);
+document.getElementById('profile-delete-cancel')?.addEventListener('click', () => {
+  const box = document.getElementById('profile-delete-confirm');
+  if (box) box.hidden = true;
+});
+document.getElementById('profile-account-row')?.addEventListener('click', () => {
+  const box = document.getElementById('profile-account-confirm');
+  if (box) box.hidden = !box.hidden;
+});
+document.getElementById('profile-account-confirm-btn')?.addEventListener(
+  'click', confirmProfileDeleteAccount);
+document.getElementById('profile-account-cancel')?.addEventListener('click', () => {
+  const box = document.getElementById('profile-account-confirm');
+  if (box) box.hidden = true;
+});
+
 async function loadLogHistory() {
   const box = document.getElementById('log-history');
   if (!box) return;
@@ -11778,8 +12450,6 @@ function initTrainingTabs() {
   bindEnterToSubmit([
     ['gate-username', () => gateAuth(gateMode)],
     ['gate-password', () => gateAuth(gateMode)],
-    ['auth-username', () => handleLogin()],
-    ['auth-password', () => handleLogin()],
   ]);
 
   // 图示清单与登录态并行预取：它只是一份静态映射，不依赖身份。

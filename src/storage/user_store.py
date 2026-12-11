@@ -112,6 +112,37 @@ class UserStore:
         )
         return dict(row._mapping) if row else None
 
+    def delete_user(self, user_id: int) -> bool:
+        """删除账号本身。返回是否确实删掉一行。
+
+        调用方必须先清数据再删账号：反过来做，数据会失去归属、变成孤儿，
+        而且再也没有入口能定位它们。
+        """
+        if not self._ready():
+            return False
+        with self.db.transaction() as tx:
+            row = tx.fetch_one(
+                "DELETE FROM users WHERE id = :uid RETURNING id",
+                {"uid": int(user_id)},
+            )
+            return bool(row)
+
+    def update_password(self, user_id: int, password_hash: str) -> bool:
+        """替换密码哈希。返回是否确实更新了一行。
+
+        写操作必须走 transaction()：fetch_one 只读不提交，用它执行 UPDATE
+        会返回 RETURNING 的行却不落库——调用方以为改成功了，实际没变。
+        """
+        if not self._ready():
+            return False
+        with self.db.transaction() as tx:
+            row = tx.fetch_one(
+                """UPDATE users SET password_hash = :ph, updated_at = :ts
+                   WHERE id = :uid RETURNING id""",
+                {"ph": password_hash, "ts": datetime.utcnow(), "uid": int(user_id)},
+            )
+            return bool(row)
+
 
 def normalize_username(username: str) -> str:
     """用户名归一化：去首尾空白并截断到上限。

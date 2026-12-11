@@ -714,24 +714,34 @@ def test_habits_input_exists_and_is_collected():
 
 
 def test_account_ui_contract():
-    """登录界面必须齐全且不改变游客可用性。
+    """账号入口在侧栏左下角，登录/注册只在登录页。
 
-    账号是可选增强：不登录也能用完整功能。若登录表单是必经之路，
-    这个契约就破了。
+    账号是可选增强：不登录也能用完整功能。应用内不再展开登录表单，
+    游客要登录必须回登录页——两处入口会让账号操作散落在业务界面里。
     """
-    for element_id in ("account-block", "account-label", "account-hint",
-                       "auth-form", "auth-username", "auth-password",
-                       "auth-status", "btn-login", "btn-register", "btn-logout"):
-        assert f'id="{element_id}"' in HTML, f"缺少登录界面元素 #{element_id}"
+    for element_id in ("account-block", "account-card", "account-label",
+                       "account-hint", "account-avatar-fallback"):
+        assert f'id="{element_id}"' in HTML, f"缺少账号入口元素 #{element_id}"
 
-    # 表单默认收起，游客直接看到的是主界面而不是登录墙
-    assert 'id="auth-form" hidden' in HTML
+    for element_id in ("gate-username", "gate-password", "gate-submit",
+                       "gate-guest", "gate-login", "gate-register"):
+        assert f'id="{element_id}"' in HTML, f"缺少登录页元素 #{element_id}"
+
+    for element_id in ("profile-overlay", "profile-logout-row",
+                       "profile-login-row", "profile-avatar-input",
+                       "profile-name-row", "profile-account-row"):
+        assert f'id="{element_id}"' in HTML, f"缺少个人中心元素 #{element_id}"
+
+    # 应用内没有登录表单与侧栏登录按钮
+    assert 'id="auth-form"' not in HTML
+    assert 'id="btn-show-login"' not in HTML
+    assert 'onclick="openProfile()"' in HTML
 
     # 密码框必须是 password 类型，否则明文显示在屏幕上
-    assert 'id="auth-password" type="password"' in HTML
+    assert 'id="gate-password" type="password"' in HTML
 
-    for helper in ("toggleAuthForm", "loadSession", "handleLogin",
-                   "handleRegister", "handleLogout", "renderSession"):
+    for helper in ("loadSession", "handleLogout", "renderSession",
+                   "openProfile", "closeProfile"):
         assert f"function {helper}(" in HTML, f"缺少函数 {helper}"
 
 
@@ -761,16 +771,13 @@ def test_claim_ui_contract():
     因此登录只提示、由用户点按钮决定；注册才自动认领。
     """
     assert 'id="claim-offer"' in HTML
-    assert 'id="btn-claim"' in HTML
+    assert 'onclick="handleClaim()"' in HTML
     for helper in ("claimLocalGuestData", "maybeOfferClaim", "handleClaim"):
         assert f"function {helper}(" in HTML
 
-    login_fn = _fn_body("handleLogin")
-    assert "claimLocalGuestData()" not in login_fn, (
-        "登录不应自动认领——可能是在别人的设备上登录")
-
-    register_fn = _fn_body("handleRegister")
-    assert "claimLocalGuestData()" in register_fn, "注册后应自动认领本机数据"
+    gate_fn = _fn_body("gateAuth")
+    assert "action === 'register' ? await claimLocalGuestData()" in gate_fn, (
+        "注册分支应自动认领，登录分支不应认领")
 
 
 def test_claim_never_sends_the_demo_key():
@@ -1159,16 +1166,20 @@ def test_plan_title_is_rendered():
 
 
 def test_enter_key_submits_login_forms():
-    """登录页与侧栏都要支持回车提交。
+    """登录页支持回车提交，并按当前页签的模式走。
 
-    登录页不是 <form>，侧栏那份虽用了 form 但配的是 onsubmit="return false"
-    且按钮 type="button"——两处原本都不响应回车，用户输完密码按回车没反应。
+    登录页不是 <form>，原来两个输入框都硬绑登录——切到注册页签后按回车
+    仍然去登录，必然得到"用户名或密码不正确"。
     """
     assert "bindEnterToSubmit" in HTML
     init = HTML[HTML.index("bindEnterToSubmit(["):]
     init = init[:init.index("]);") + 3]
-    for field in ("gate-username", "gate-password", "auth-username", "auth-password"):
+    for field in ("gate-username", "gate-password"):
         assert f"'{field}'" in init, f"{field} 应绑定回车提交"
+    assert "gateAuth(gateMode)" in init
+    # 应用内不再有登录表单，也不应残留侧栏登录的绑定
+    assert "handleLogin" not in HTML
+    assert "handleRegister" not in HTML
     fn = _fn_body("bindEnterToSubmit")
     assert "preventDefault" in fn, "要阻止隐式提交导致页面刷新"
 
@@ -1196,34 +1207,36 @@ def test_account_block_sits_after_the_primary_action():
 
 
 def test_account_actions_are_buttons():
-    """账号区的动作是按钮，不是下划线文字链接。
+    """个人中心的每一行都是按钮，不是文字链接。
 
-    曾经写成文字链接，理由是"设置项不该和「生成计划」一样重"。但渲染出来
-    只是左下角一行孤零零的小字：既不像能点，也和上面的输入框对不齐——
-    「退出登录」尤其像掉了样式的残留。改回按钮；不抢主行动靠中性色。
+    设置项用整行按钮：触控区足够大，视觉上也不会像"掉了样式的残留"。
+    """
+    assert ".account-link" not in HTML, "文字链接的样式规则应已删除"
+    sb = _sidebar_html()
+    assert re.search(r'<button class="account-card"[^>]*id="account-card"', sb), \
+        "左下角账号入口应是 button.account-card"
+    for row_id in ("profile-name-row", "profile-password-row",
+                   "profile-logout-row", "profile-login-row",
+                   "profile-export-row", "profile-delete-row",
+                   "profile-account-row"):
+        m = re.search(r'<button class="([^"]*)"[^>]*id="%s"' % row_id, HTML)
+        assert m, f"{row_id} 应是 button 元素"
+        assert "profile-row" in m.group(1), f"{row_id} 应使用 profile-row 样式"
+
+
+def test_account_card_is_a_single_clickable_entry():
+    """左下角账号区是一整块可点按钮：头像、名字、状态在同一行。
+
+    旧的「身份 + 动作按钮」三列 grid 已经拆掉——账号操作统一收进个人中心，
+    侧栏只留入口，结构越简单越不容易错位。
     """
     sb = _sidebar_html()
-    assert ".account-link" not in sb, "账号动作不该再用文字链接样式"
-    for btn_id in ("btn-show-login", "btn-logout"):
-        m = re.search(r'<button class="([^"]*)"[^>]*id="%s"' % btn_id, sb)
-        assert m, f"{btn_id} 应仍是 button 元素"
-        assert "account-btn" in m.group(1), f"{btn_id} 应该用按钮样式"
-    assert ".account-link" not in HTML, "文字链接的样式规则应已删除，别留死代码"
-
-
-def test_account_actions_share_the_identity_row():
-    """动作块必须在 .account-state 这个 grid 内部，才能和身份同一行。
-
-    它曾经是 grid 的兄弟节点，于是 CSS 里那两条
-    `grid-column: 3; grid-row: 1` 从来没生效过：动作被甩到第三行，
-    孤零零挂在左下角，和上面的身份文字对不齐。结构不对，样式写对也没用。
-    """
-    sb = _sidebar_html()
-    state_at = sb.index('id="account-state"')
-    actions_at = sb.index('id="account-actions"')
-    hint_at = sb.index('id="account-hint"')
-    assert state_at < actions_at < hint_at, \
-        "账号动作应嵌在 .account-state 里（hint 之前）"
+    assert '<button class="account-card"' in sb
+    assert 'onclick="openProfile()"' in sb
+    for cls in ("account-avatar", "account-label", "account-hint", "account-more"):
+        assert cls in sb, f"账号卡缺少 {cls}"
+    assert ".account-card {" in HTML
+    assert "id=\"account-state\"" not in sb, "旧的 account-state 结构应已移除"
 
 
 def test_primary_cta_cannot_be_squashed_by_an_overflowing_sidebar():
