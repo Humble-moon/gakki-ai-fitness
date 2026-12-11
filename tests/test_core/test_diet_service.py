@@ -281,3 +281,58 @@ class TestRewriteAndPrune:
         result = svc.build_diet_plan(PROFILE, {}, llm=_ServiceFakeLLM(writer=bad))
         assert result["delivery_status"] == "generation_failed"
         assert "计划目标与你的目标不一致" in result["failure"]["reasons"]
+
+
+class TestNoSelfContradiction:
+    """计划与提示不得自相矛盾（用户截图缺陷）：审查 warning 只 gate 不展示；
+    忌口族级匹配；质量缺陷交付前修；缺口建议忌口感知。"""
+
+    def test_checker_self_critique_warnings_not_displayed(self):
+        checker = {"is_safe": True, "confidence": 0.9, "requires_human_review": False,
+                   "issues": [{"issue": "脂肪摄入偏低：训练日约55g（0.79g/kg）",
+                               "severity": "warning"},
+                              {"issue": "牛奶 与你的偏好冲突，请避免食用",
+                               "severity": "warning"}]}
+        out = svc.build_diet_plan(PROFILE, {}, llm=_ServiceFakeLLM(checker=checker),
+                                  knowledge=_FakeKnowledge())
+        assert out["delivery_status"] == "safe_delivered"
+        joined = " ".join(out["warnings"])
+        assert "脂肪摄入偏低" not in joined
+        assert "请避免食用" not in joined
+
+    def test_checker_danger_still_blocks_delivery(self):
+        checker = {"is_safe": False, "confidence": 0.9, "requires_human_review": True,
+                   "issues": [{"issue": "计划仍含过敏原食物", "severity": "danger"}]}
+        out = svc.build_diet_plan(PROFILE, {}, llm=_ServiceFakeLLM(checker=checker),
+                                  knowledge=_FakeKnowledge())
+        assert out["delivery_status"] != "safe_delivered"
+
+    def test_avoid_milk_removes_low_fat_variant_from_plan(self):
+        writer = _plan({"早餐": [{"name": "牛奶（低脂）", "grams": 250}],
+                        "午餐": [{"name": "米饭（蒸）", "grams": 200}],
+                        "晚餐": [{"name": "鸡胸肉（煮）", "grams": 150}]})
+        out = svc.build_diet_plan(PROFILE, {"avoid_foods": ["牛奶"]},
+                                  llm=_ServiceFakeLLM(writer=writer),
+                                  knowledge=_FakeKnowledge())
+        names = [f["name"] for d in out.get("days", [])
+                 for m in d["meals"] for f in m["foods"]]
+        assert not any("牛奶" in n for n in names)
+
+    def test_gap_disclosure_never_suggests_avoided_food(self):
+        profile = dict(PROFILE, goal="减脂", weight=50)
+        out = svc.build_diet_plan(profile, {"avoid_foods": ["牛奶", "酸奶"]},
+                                  llm=_ServiceFakeLLM(writer=_plan()),
+                                  knowledge=_FakeKnowledge())
+        joined = " ".join(out["warnings"])
+        assert "如牛奶" not in joined  # 旧硬编码建议已移除
+        if "低于目标" in joined:
+            assert "牛奶" not in joined and "酸奶" not in joined
+
+    def test_carb_delta_adaptive_swing_reaches_40g(self):
+        out = svc.build_diet_plan(PROFILE, {}, llm=_ServiceFakeLLM(),
+                                  knowledge=_FakeKnowledge())
+        targets = out["daily_targets"]
+        from src.core.nutrition import split_macros
+        c_train = split_macros(targets["training_day_kcal"], targets["protein_g"])["carbs_g"]
+        c_rest = split_macros(targets["rest_day_kcal"], targets["protein_g"])["carbs_g"]
+        assert c_train - c_rest >= 40

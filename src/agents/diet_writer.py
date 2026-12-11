@@ -119,20 +119,23 @@ def filter_catalog_for_prefs(catalog: list[dict], prefs: dict) -> list[dict]:
     from src.core.diet_safety import (
         DISEASE_FOOD_RULES,
         DISEASE_TARGET_RULES,
+        avoid_allergen_tags,
+        avoid_tokens,
+        entry_avoided,
         resolve_allergens,
         resolve_diseases,
     )
 
     tags = set(resolve_allergens(prefs.get("allergies")))
     diseases = resolve_diseases(prefs.get("diseases"))
-    avoid = set()
-    for raw_name in prefs.get("avoid_foods") or []:
-        entry = food_catalog.get_food(raw_name)
-        avoid.add(entry["name"] if entry else str(raw_name).strip())
+    # 忌口走族级匹配（与 check_food_conflicts 同口径）：忌「牛奶」滤整族奶，
+    # 否则低脂奶漏进配餐、交付后又被审查指冲突＝计划自我矛盾。
+    avoid_toks = avoid_tokens(prefs)
+    avoid_tags = avoid_allergen_tags(prefs)
 
     excluded_flags: set[str] = set()
     excluded_tags: set[str] = set()
-    excluded_names: set[str] = set(avoid)
+    excluded_names: set[str] = set()
     for disease in diseases:
         for rule in (DISEASE_FOOD_RULES.get(disease), DISEASE_TARGET_RULES.get(disease)):
             if not rule:
@@ -144,6 +147,10 @@ def filter_catalog_for_prefs(catalog: list[dict], prefs: dict) -> list[dict]:
     kept = []
     for entry in catalog:
         if entry["name"] in excluded_names:
+            continue
+        if entry_avoided(entry, avoid_toks):
+            continue
+        if set(entry.get("allergens") or []) & avoid_tags:
             continue
         if set(entry.get("allergens") or []) & (tags | excluded_tags):
             continue

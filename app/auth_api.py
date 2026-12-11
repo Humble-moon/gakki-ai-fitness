@@ -71,6 +71,8 @@ def get_session_store() -> SessionStore:
 _training_log_store = None
 _body_measure_store = None
 _long_term_memory = None
+_diet_plan_store = None
+_diet_log_store = None
 
 
 def get_training_log_store():

@@ -20,6 +20,7 @@ from src.agents import diet_writer
 from src.agents.diet_checker import check_diet, merge_deterministic_conflicts
 from src.agents.output_validation import OutputValidationError
 from src.core import diet_safety
+from src.core import diet_quality
 from src.core.diet_explanation import build_diet_explanation
 from src.core.diet_finalization import (
     SAFE_DELIVERED_STATUS,
@@ -110,7 +111,17 @@ def build_diet_plan(profile: dict, diet_prefs: dict, *, llm, knowledge=None,
 
     # 4) 日拆分与餐分配（周加权守恒；蛋白均分）。
     days_per_week = profile.get("days_per_week") or 4
+    # 碳水差自适应：审查口径训练/休息碳水差 ≥40g。周守恒前提下挑最小够用的
+    # swing，避免交付后再印「碳水差异过小」的自我批评；达不到就用最大档，
+    # 权衡进可解释而不是印 warning 批评自己的计划。
     day_split = split_day_targets(targets["daily_kcal"], days_per_week)
+    for swing in (0.15, 0.2, 0.25, 0.3):
+        candidate = split_day_targets(targets["daily_kcal"], days_per_week, swing=swing)
+        c_train = split_macros(candidate["training_day_kcal"], targets["protein_g"])["carbs_g"]
+        c_rest = split_macros(candidate["rest_day_kcal"], targets["protein_g"])["carbs_g"]
+        day_split = candidate
+        if c_train - c_rest >= 40:
+            break
     day_targets = {"training_day_kcal": day_split["training_day_kcal"],
                    "rest_day_kcal": day_split["rest_day_kcal"],
                    "protein_g": targets["protein_g"]}
@@ -176,9 +187,23 @@ def build_diet_plan(profile: dict, diet_prefs: dict, *, llm, knowledge=None,
     # 现有食物到合理上限仍不足时，从禁忌已滤除的食物库补主食凑足热量。
     plan, calibrated = diet_writer.calibrate_portions(plan, meal_slots, top_up_catalog=kept)
 
+    # 7.6) 质量确定性修复：脂肪下限／补充剂占比帽／加餐水果下限在交付前修掉。
+    # 审查 warning 不再作展示文案——否则等于一边给计划一边批评计划。
+    plan, quality_fixes = diet_quality.repair_plan_quality(
+        plan, effective, kept, profile.get("weight"), profile.get("goal", "增肌"))
+    if quality_fixes:
+        extra_warnings.append("已自动修正：" + "；".join(quality_fixes))
+
     # 8) 语义审查 + 确定性冲突独立合并（LLM 判 safe 也拦得住过敏）。
     plan = diet_writer.recompute_nutrition(plan)
     # 校准后仍低于目标一成以上：如实披露缺口，不假装达标（数字可核对的底线）。
+    # 加餐建议必须忌口感知：忌奶的用户不能被建议「如牛奶+全麦面包」。
+    staple = next((e["name"] for e in kept if e.get("category") == "主食"), None)
+    whole_protein = next((e["name"] for e in kept
+                          if e.get("category") == "蛋白"
+                          and not any(k in e["name"] for k in ("蛋白粉", "乳清"))), None)
+    top_up_hint = (f"（如{staple}+{whole_protein}）" if staple and whole_protein
+                   else "（主食+天然蛋白食物）")
     for day in plan.get("days") or []:
         day_target = (day_split["training_day_kcal"] if day.get("day_type") == "训练日"
                       else day_split["rest_day_kcal"])
@@ -187,7 +212,7 @@ def build_diet_plan(profile: dict, diet_prefs: dict, *, llm, knowledge=None,
             extra_warnings.append(
                 f"{day.get('day_type')}按合理单餐份量校准后约 {round(day_actual)} kcal，"
                 f"低于目标 {round(day_target)} kcal；可在加餐补充主食与蛋白"
-                "（如牛奶+全麦面包），或咨询营养师调整目标。")
+                f"{top_up_hint}，或咨询营养师调整目标。")
     final_conflicts = diet_safety.check_food_conflicts(_located_foods(plan), effective)
     check = check_diet(llm, plan, profile, effective)
     check = merge_deterministic_conflicts(check, final_conflicts)
@@ -213,7 +238,9 @@ def build_diet_plan(profile: dict, diet_prefs: dict, *, llm, knowledge=None,
     # 10) 交付载荷：数字目标 + 可解释 + 剥内部标记后的 warnings。
     delivered = dict(result)
     delivered["delivery_status"] = SAFE_DELIVERED_STATUS
-    delivered["warnings"] = sanitize_diet_warnings(result.get("warnings"))
+    # 展示文案只来自确定性层（上下文提醒／护栏／替换与修正披露）。审查 issues
+    # 只用于安全闸门与置信度：印出来会形成「给计划＋批评计划」的自我矛盾。
+    delivered["warnings"] = sanitize_diet_warnings(extra_warnings)
     delivered["daily_targets"] = dict(targets, **day_split)
     delivered["nutrition"] = targets
     delivered["explain"] = build_diet_explanation(

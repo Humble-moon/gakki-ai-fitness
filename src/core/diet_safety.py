@@ -259,6 +259,46 @@ def scan_diet_signals(query: str = "", injuries=None, extra_text: str = "") -> d
     }
 
 
+def avoid_tokens(prefs: dict) -> list[str]:
+    """忌口词归一＋别名解析成匹配词族。
+
+    忌「牛奶」要覆盖牛奶（全脂）/牛奶（低脂）整族——精确一名匹配会让低脂奶
+    漏过配餐滤库，交付后又被审查指出「与偏好冲突」，形成计划自我矛盾。
+    """
+    toks: list[str] = []
+    for raw in prefs.get("avoid_foods") or []:
+        if not raw:
+            continue
+        token = str(raw).strip().lower()
+        if not token:
+            continue
+        if token not in toks:
+            toks.append(token)
+        entry = get_food(raw)
+        if entry:
+            resolved = entry["name"].strip().lower()
+            if resolved not in toks:
+                toks.append(resolved)
+    return toks
+
+
+def avoid_allergen_tags(prefs: dict) -> set[str]:
+    """忌口词升级到过敏原标签层：忌「牛奶」＝忌乳源（含乳清蛋白粉/奶粉/奶酪）。
+
+    子串族匹配抓不到「乳清蛋白粉」这类名字不含牛奶的乳源衍生物；实测模型会选
+    它然后被审查 danger 阻断。忌口既然表达的是「这类我不吃」，就在配餐滤库阶段
+    按过敏原标签整族滤掉，而不是交付时阻断或交付后自我批评。
+    """
+    return set(resolve_allergens(prefs.get("avoid_foods")))
+
+
+def entry_avoided(entry: dict, toks: list[str]) -> bool:
+    """名字＋别名子串匹配：族级忌口判定（配餐滤库与冲突检查共用同一口径）。"""
+    hay = entry["name"].strip().lower() + " " + " ".join(
+        str(a).strip().lower() for a in entry.get("aliases") or [])
+    return any(t in hay for t in toks)
+
+
 def check_food_conflicts(foods, prefs: dict) -> list[dict]:
     """逐食物检查过敏/疾病/忌口/库外冲突（可定位到具体食物）。
 
@@ -271,13 +311,9 @@ def check_food_conflicts(foods, prefs: dict) -> list[dict]:
     触发词命中不膨胀成多条（训练侧 R14 的教训）。
     """
     allergen_tags = set(resolve_allergens(prefs.get("allergies")))
+    avoid_tags = avoid_allergen_tags(prefs)
     diseases = resolve_diseases(prefs.get("diseases"))
-    avoid_names: set[str] = set()
-    for raw_name in prefs.get("avoid_foods") or []:
-        if not raw_name:
-            continue
-        entry = get_food(raw_name)
-        avoid_names.add(entry["name"] if entry else normalize_question(str(raw_name)))
+    avoid_toks = avoid_tokens(prefs)
 
     food_rules: list[tuple[str, dict]] = []
     for disease in diseases:
@@ -314,8 +350,10 @@ def check_food_conflicts(foods, prefs: dict) -> list[dict]:
                     reasons.append(("disease", f"{disease}：{rule.get('note', tag)}"))
             if entry["name"] in rule.get("exclude_names", ()):
                 reasons.append(("disease", f"{disease}：{rule.get('note', entry['name'])}"))
-        if entry["name"] in avoid_names:
+        if entry_avoided(entry, avoid_toks):
             reasons.append(("avoid", "用户忌口"))
+        elif set(entry["allergens"]) & avoid_tags:
+            reasons.append(("avoid", "用户忌口同类（如忌奶覆盖乳源衍生物）"))
         for kind, reason in reasons:
             key = (entry["name"], kind, reason)
             if key in seen:
