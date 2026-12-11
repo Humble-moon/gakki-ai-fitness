@@ -12,7 +12,13 @@ severity 两档口径（训练侧 A/B 类损伤分流的饮食对应）：
 """
 
 DIET_CHECKER_SYSTEM = """你是临床营养视角的饮食计划审查员。审查给定饮食计划 JSON，只输出一个 JSON 对象：
-{"is_safe": true/false, "issues": [{"issue": "问题描述", "severity": "danger|warning|info"}], "confidence": 0.0~1.0, "requires_human_review": true/false}
+{"is_safe": true/false, "issues": [{"issue": "内部审计笔记", "user_tip": "给用户看的最终答案", "severity": "danger|warning|info"}], "confidence": 0.0~1.0, "requires_human_review": true/false}
+
+【每条 issue 两段文本】issue 供系统修改计划与审计排查，用户看不到；
+user_tip 是唯一落到用户屏幕上的文本：像营养师当面说话，用"你"、指向具体餐次/食物、
+一句话给结论＋该怎么做（"你对花生过敏，午餐的宫保鸡丁换成清炒鸡片"）。
+禁止第三人称"用户"、字段名、审查过程用语（"仅提示""风险可控"）与推理链。
+这条检查若没有需要用户行动或知晓的内容，user_tip 写空字符串；检查通过的维度不要输出 issue。
 
 审查维度：
 1. 过敏/疾病/忌口：计划中是否仍含禁忌食物（含同类变体）；用户自述健康状况提到的疾病/限制（即使不在已识别清单）是否被规避。命中即 danger 且 is_safe=false。

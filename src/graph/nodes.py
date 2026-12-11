@@ -263,6 +263,20 @@ def _known_library_names(deps) -> set | None:
         return None
 
 
+def _library_exercise_meta(deps) -> dict | None:
+    """动作库 metadata，供 finalize_result 产出确定性器械/每周部位提示。
+
+    与 _known_library_names 同一失败口径：取不到返回 None，缺依据的维度跳过。
+    """
+    getter = getattr(deps, "library_exercise_meta_fn", None)
+    if not callable(getter):
+        return None
+    try:
+        return getter()
+    except Exception:  # noqa: BLE001 - 增强校验失败不应中断生成
+        return None
+
+
 def finalize_node(deps, state: dict) -> dict:
     checks = list(state.get("checks") or [])
     result = dict(state.get("result") or {})
@@ -290,7 +304,8 @@ def finalize_node(deps, state: dict) -> dict:
         state.get("rewrite_count", 0),
         provider_degraded=state.get("provider_degraded", False),
         expected_goal=state.get("expected_goal"),
-        known_exercise_names=_known_library_names(deps))
+        known_exercise_names=_known_library_names(deps),
+        profile=profile, exercise_meta=_library_exercise_meta(deps))
     if not plan_goal_matches(result, state.get("expected_goal")):
         raise GoalConsistencyError("训练计划目标与用户目标不一致")
     # 与手写编排器共用同一个构建函数，两后端的解释块因此不会漂移

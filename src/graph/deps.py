@@ -30,6 +30,10 @@ class CoachGraphDeps:
     #: 传 None 表示该能力不可用，此时 finalize_node 跳过动作库校验，
     #: 而不是把图跑挂。测试用 SimpleNamespace 伪造 deps 时通常不带该字段。
     library_exercise_names_fn: object = None
+    #: 可调用对象，返回动作库 metadata（name → equipment/target_muscles/
+    #: exercise_type）。None 表示能力不可用：finalize_node 跳过器械/每周部位
+    #: 的确定性提示，单次训练量仍按计划自身组数计算。
+    library_exercise_meta_fn: object = None
 
 
 def deps_from_orchestrator(orch, resolutions: InMemoryReviewResolutionStore,
@@ -54,4 +58,5 @@ def deps_from_orchestrator(orch, resolutions: InMemoryReviewResolutionStore,
         # 绑定方法而非预求值：动作库查询推迟到首次真正用到时，
         # 避免启动期数据库未就绪就把空集合缓存住。
         library_exercise_names_fn=getattr(orch, "_library_exercise_names", None),
+        library_exercise_meta_fn=getattr(orch, "_library_exercise_meta", None),
     )

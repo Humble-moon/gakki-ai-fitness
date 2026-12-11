@@ -32,6 +32,7 @@ from src.core.plan_finalization import (
     GENERATION_FAILED_STATUS,
     SAFETY_BLOCKED_STATUS,
     _strip_internal_markers,
+    user_facing_issue_text,
 )
 
 # 与训练侧同值（训练侧为字面量，无集中常量）；前端守卫按同一字符串分流。
@@ -81,7 +82,9 @@ def finalize_diet_result(result: dict, checks: list[dict], rewrite_count: int,
                 seen_resolved.add(value)
                 resolved_issues.append(issue)
 
-    warnings = [_issue_text(i) for i in active_issues]
+    # 与训练侧同一双文本契约：issue 是内部审计笔记，user_tip 才是给用户看的
+    # 最终答案；交付层只发后者（见 plan_finalization.user_facing_issue_text）。
+    warnings = [tip for i in active_issues if (tip := user_facing_issue_text(i))]
     warnings += [str(w) for w in (extra_warnings or []) if str(w).strip()]
     cautions = [str(c) for c in (final.get("review_cautions") or []) if str(c).strip()]
     warnings += cautions

@@ -1275,7 +1275,8 @@ body {
 .query-field { display: flex; flex-direction: column; gap: 9px; }
 .query-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .query-field-label { display: block; font-family: var(--font-heading); font-size: 15px; font-weight: 600; letter-spacing: 0.2px; color: var(--text-primary); }
-.query-field-hint { color: var(--text-muted); font-size: 12px; }
+.query-field-hint, .field-hint { color: var(--text-muted); font-size: 12px; }
+.field-hint { margin: 4px 0 0; }
 /* 窄屏下标题和提示并排会互相挤，改为上下排列 */
 @media (max-width: 600px) {
   .query-field-head { flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -4621,6 +4622,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         </div>
 
         <div class="field">
+          <label for="equipment-btn">器械清单 Equipment</label>
+          <input type="hidden" id="equipment-tags" value="哑铃,自重,弹力带">
+          <div class="sel" data-for="equipment-tags" data-multi="1">
+            <button type="button" class="sel-btn" id="equipment-btn"
+                    aria-haspopup="listbox" aria-expanded="false">
+              <span class="sel-val">哑铃、自重、弹力带</span>
+              <i class="sel-caret" aria-hidden="true"></i>
+            </button>
+            <div class="sel-menu" role="listbox" aria-multiselectable="true" hidden></div>
+          </div>
+          <p class="field-hint" id="equipment-hint"></p>
+        </div>
+
+        <div class="field">
           <label for="injuries-input">伤病史 Injuries</label>
           <input id="injuries-input" type="text" placeholder="如：下背偶尔酸痛、左肩做过手术">
         </div>
@@ -5453,6 +5468,39 @@ const SCENE_EQUIPMENT = {
   '健身房': ['哑铃', '杠铃', '绳索', '腿举机', '史密斯机', '引体向上架', '龙门架'],
   '户外':   ['自重', '弹力带', '单杠'],
 };
+
+// 器械清单＝场景推断并集＋常见器械；默认未确认，用户勾选才算确认（后端同口径）。
+const EQUIPMENT_OPTIONS = [...new Set([
+  ...Object.values(SCENE_EQUIPMENT).flat(),
+  '凳', '壶铃', '固定器械', 'TRX', '瑜伽垫',
+])];
+let equipmentConfirmed = false;
+
+function setEquipmentHint() {
+  const hint = document.getElementById('equipment-hint');
+  if (hint) hint.textContent = equipmentConfirmed
+    ? '已按你的勾选确认；提示按这份清单说缺件。'
+    : '按场景推的，未必是你有的；点开核对，提示按你确认的清单说。';
+}
+
+function markEquipmentConfirmed() {
+  equipmentConfirmed = true;
+  setEquipmentHint();
+}
+
+function syncEquipmentFromScenes() {
+  setSelectValue('equipment-tags',
+    [...new Set(getTags('scene-tags').flatMap(s => SCENE_EQUIPMENT[s] || []))]);
+}
+
+// 选项按钮启动时生成：与场景多选同构，initSelects 照常绑定。
+function buildEquipmentOptions() {
+  const menu = document.querySelector('.sel[data-for="equipment-tags"] .sel-menu');
+  if (!menu || menu.childElementCount) return;
+  const initial = new Set(getTags('equipment-tags'));
+  menu.innerHTML = EQUIPMENT_OPTIONS.map(v =>
+    `<button type="button" role="option" data-val="${v}" class="sel-opt${initial.has(v) ? ' on' : ''}"><span class="tick">✓</span>${v}</button>`).join('');
+}
 
 // ── Multi-turn session (all tabs) ──
 // 全局会话 ID：计划生成/动作分析/知识问答 共享同一个 session
@@ -6389,6 +6437,7 @@ function initSelects() {
       }
       syncLabel();
       commit();
+      if (sel.dataset.for === 'equipment-tags') markEquipmentConfirmed();
     }));
 
     // Esc 收起并把焦点还给按钮，键盘用户不会掉在空处
@@ -6417,8 +6466,7 @@ function getTags(id) {
 }
 
 function getProfile() {
-  const scenes = getTags('scene-tags');
-  const equipment = [...new Set(scenes.flatMap(s => SCENE_EQUIPMENT[s] || []))];
+  const equipment = getTags('equipment-tags');
   const injuriesRaw = document.getElementById('injuries-input')?.value?.trim() || '';
   const injuries = injuriesRaw ? [injuriesRaw] : [];
   // 运动习惯：允许多个，按顿号/逗号/空格切分（习惯天然是多值的，不像伤病那样整体描述）
@@ -6433,6 +6481,7 @@ function getProfile() {
     training_years: parseFloat(document.getElementById('years').value) || 1,
     goal: document.getElementById('goal').value,
     available_equipment: equipment,
+    equipment_confirmed: equipmentConfirmed,
     days_per_week: parseInt(document.getElementById('days').value) || 4,
     injuries: injuries,
     habits: habits,
@@ -6451,16 +6500,20 @@ function setSelectValue(targetId, value) {
   const sel = document.querySelector(`.sel[data-for="${targetId}"]`);
   const target = document.getElementById(targetId);
   if (!sel || !target || value == null || value === '') return false;
-  const wanted = String(value);
+  // 数组＝多选，字符串＝单选。
+  const multi = Array.isArray(value);
+  const wanted = multi ? new Set(value) : String(value);
   const opts = [...sel.querySelectorAll('.sel-opt')];
-  if (!opts.some(o => o.dataset.val === wanted)) return false;
-  opts.forEach(o => o.classList.toggle('on', o.dataset.val === wanted));
+  const hit = o => multi ? wanted.has(o.dataset.val) : o.dataset.val === wanted;
+  if (!multi && !opts.some(hit)) return false;
+  opts.forEach(o => o.classList.toggle('on', hit(o)));
+  const on = opts.filter(o => o.classList.contains('on'));
   const valNode = sel.querySelector('.sel-val');
   if (valNode) {
-    valNode.textContent = wanted;
-    valNode.classList.remove('ph');
+    valNode.textContent = on.length ? on.map(o => o.dataset.val).join('、') : '未选择';
+    valNode.classList.toggle('ph', !on.length);
   }
-  target.value = wanted;
+  target.value = on.map(o => o.dataset.val).join(',');
   target.dispatchEvent(new Event('change', { bubbles: true }));
   return true;
 }
@@ -6493,6 +6546,13 @@ function applyProfileToForm(profile) {
       if (hit > bestHit) { bestHit = hit; best = scene; }
     });
     if (best) setSelectValue('scene-tags', best);
+  }
+
+  // 器械回填放在场景回填之后，覆盖其推断。
+  if (equipment.length) {
+    setSelectValue('equipment-tags', equipment);
+    equipmentConfirmed = !!profile.equipment_confirmed;
+    setEquipmentHint();
   }
 
   const injuries = document.getElementById('injuries-input');
@@ -6608,7 +6668,12 @@ PROFILE_FIELD_RULES.forEach(rule => {
 });
 
 // ── 自绘下拉的初始化 ──
+buildEquipmentOptions();
+setEquipmentHint();
 initSelects();
+document.getElementById('scene-tags')?.addEventListener('change', () => {
+  if (!equipmentConfirmed) syncEquipmentFromScenes();
+});
 document.querySelectorAll('#profile-editor input, #profile-editor select').forEach(field => {
   field.addEventListener('input', updateProfileSummary);
   field.addEventListener('change', updateProfileSummary);
@@ -7383,7 +7448,7 @@ const NOTICE_TOPICS = [
     re: /^\s*\[调整\]/ },
   { key: 'injury', label: '伤病相关', hint: '与你的伤病史有关，优先看',
     re: /\[语义匹配\]|\[规则引擎\]\s*伤病|禁止动作:|用户查询含伤病/ },
-  { key: 'equipment', label: '器械不匹配', hint: '计划里的动作需要你没有的器械',
+  { key: 'equipment', label: '器械不匹配', hint: '这些动作有器械要求，对照你的实际情况看',
     re: /器械|上斜凳|可调凳|平凳|长凳|卧推凳|TRX|未列出|未包含/ },
   // internal：仍然归类，但不摆到用户眼前。
   //

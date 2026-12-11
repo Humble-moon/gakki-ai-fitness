@@ -305,15 +305,270 @@ def collect_unknown_exercises(result: dict, known_names) -> list[str]:
     return unknown
 
 
+#: 单次训练与每周每部位的组数上限。与 FactChecker 提示词里的检查口径同源，
+#: 但在这里**由计划确定性算出**：让模型口算组数实测出过"同一天两个合计
+#: （23 组与 21 组）"并存的用户屏幕，数字结论不能交给口算。
+SESSION_SET_CAP = 20
+WEEKLY_MUSCLE_SET_CAP = 25
+
+#: 训练量类 issue 的识别：数字+组 且 带总量/上限语境。命中即丢弃——
+#: 训练量以确定性计算为唯一口径，模型再报一遍只会制造第二份矛盾数字。
+_VOLUME_ISSUE_RE = re.compile(r"\d+\s*组")
+_VOLUME_CONTEXT_RE = re.compile(r"上限|超过|超出|合计|总量|偏多")
+
+#: 内部观察句：审查器自言自语（"用户无伤病记录…风险可控…仅提示"）。
+#: 这类句子没有给用户的行动信息，落在屏幕上就是一屏看不懂的黑话。
+#: 提示词已禁止输出，这里再兜一道——旧模型/缓存残留同样不该漏到用户眼前。
+_INTERNAL_OBSERVATION_RE = re.compile(
+    r"无伤病记录|风险可控|仅提示|功能性上没问题|injuries\s*为空")
+
+
+def _is_volume_issue(text: str) -> bool:
+    return bool(_VOLUME_ISSUE_RE.search(text) and _VOLUME_CONTEXT_RE.search(text))
+
+
+#: 器械名词的受控提取表：审查器没给 user_tip 时，从 issue 原文里认器械只认
+#: 这张表——自由造句不可靠，受控词表提取才能保证兜底文案不说错东西。
+#: 长词在前，避免「可调训练凳」被短词「凳」先截走。
+_EQUIPMENT_NOUNS = (
+    "可调训练凳", "训练凳", "可调凳", "上斜凳", "卧推凳", "平凳", "凳",
+    "单杠", "引体向上架", "TRX", "瑜伽垫", "跳箱", "壶铃", "杠铃", "史密斯机",
+    "腿举机", "固定器械", "绳索",
+)
+
+#: 器械类 issue 的判定：确定性标记 或「需要/支撑＋器械名词」。
+_EQUIPMENT_ISSUE_MARKERS = (
+    "器械约束", "未包含", "器械清单", "需要平凳", "需要可调",
+    "需要上斜凳", "需要TRX", "未列出",
+)
+
+
+def _equipment_noun(text: str) -> str:
+    for noun in _EQUIPMENT_NOUNS:
+        if noun in text:
+            return noun
+    return ""
+
+
+def _is_equipment_issue(text: str) -> bool:
+    if any(m in text for m in _EQUIPMENT_ISSUE_MARKERS):
+        return True
+    return bool(_equipment_noun(text)) and ("需要" in text or "支撑" in text)
+
+
+def user_facing_issue_text(issue, profile: dict | None = None) -> str | None:
+    """一条 issue 该给用户看的最终文本；``None`` 表示这条不上用户屏幕。
+
+    双文本契约：``issue`` 是内部审计笔记（供重写回路、审核工件、日志），
+    ``user_tip`` 是教练口吻的最终答案（第二人称、指向具体天/动作、一句结论+做法）。
+    交付层只发后者——审查器的思考过程留在内部，用户只看到结论。
+
+    回落路（模型没给 user_tip 的旧载荷/不合规输出）也不许把审计原文投上屏幕：
+      * 器械类 → 用受控词表提取器械名词，合成教练口吻结论；**清单未经用户
+        确认时一律假设口吻**（"如果你家里没有…"），不得断言用户有什么/没什么
+        ——清单可能只是按训练场景推的，用户从未见过它；
+      * 其余 → 剥内部标记＋把第三人称"用户"换成"你"。
+    有 ``user_tip`` 键但为空 → 审查器明确表示"这条没有给用户的提醒"，丢弃。
+    内部观察句（"无伤病记录/风险可控/仅提示"）在任何一路都丢弃。
+    """
+    if isinstance(issue, dict):
+        if "user_tip" in issue:
+            return str(issue.get("user_tip") or "").strip() or None
+        text = str(issue.get("issue") or "")
+    else:
+        text = str(issue or "")
+    if _INTERNAL_OBSERVATION_RE.search(text):
+        return None
+    text = _strip_internal_markers(text)
+    if not text:
+        return None
+    if _is_equipment_issue(text):
+        noun = _equipment_noun(text) or "相应器械"
+        ex = issue.get("exercise") if isinstance(issue, dict) else ""
+        subject = f"「{ex}」" if ex else "计划里的部分动作"
+        if (profile or {}).get("equipment_confirmed"):
+            return (f"{subject}需要{noun}，你的器械清单里没有；建议换成不需要它的"
+                    f"同类动作，或在「编辑资料」里补上后重新生成。")
+        return (f"{subject}会用到{noun}；如果你家里没有，可以换成不需要它的同类动作"
+                f"（动作说明里有替代做法），或在「编辑资料」里核对器械清单后重新生成。")
+    return text.replace("用户", "你")
+
+
+def _ex_sets(ex: dict) -> int:
+    try:
+        return max(0, int(ex.get("sets") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _day_label(day: dict, idx: int):
+    return day.get("day") or idx + 1
+
+
+def session_volume_notices(result: dict, exercise_meta: dict | None = None) -> list[str]:
+    """单次训练量超上限的**最终结论**：哪天、超多少、具体减哪几个动作几组。
+
+    减组顺序先孤立后复合、同类型按组数从大到小——孤立动作对训练效果影响最小，
+    先减它。减到每组动作至少保留 1 组仍不够时，明说还差几组、建议删一个孤立动作，
+    不假装算平了。
+    """
+    notices = []
+    for idx, day in enumerate(result.get("days") or []):
+        if not isinstance(day, dict):
+            continue
+        exs = [e for e in (day.get("exercises") or []) if isinstance(e, dict)]
+        total = sum(_ex_sets(e) for e in exs)
+        if total <= SESSION_SET_CAP:
+            continue
+        need = total - SESSION_SET_CAP
+
+        def rank(e):
+            meta = (exercise_meta or {}).get(e.get("name") or "") or {}
+            return (0 if meta.get("exercise_type") == "孤立" else 1, -_ex_sets(e))
+
+        cuts = []
+        for e in sorted(exs, key=rank):
+            if need <= 0:
+                break
+            sets = _ex_sets(e)
+            if sets <= 1:
+                continue
+            cut = min(need, sets - 1)
+            need -= cut
+            cuts.append(f"「{e.get('name')}」从 {sets} 组减到 {sets - cut} 组")
+        advice = "、".join(cuts)
+        if need > 0:
+            advice = (advice + "，" if advice else "") + f"再删去一个孤立动作（还差 {need} 组）"
+        notices.append(
+            f"第{_day_label(day, idx)}天合计 {total} 组，比单次建议的 {SESSION_SET_CAP} 组"
+            f"多 {total - SESSION_SET_CAP} 组；建议{advice}")
+    return notices
+
+
+def weekly_volume_notices(result: dict, exercise_meta: dict | None) -> list[str]:
+    """每周每部位总量超上限的最终结论。部位取动作库 target_muscles 首项
+    （主动肌）经 muscle_groups 归组；协同肌不重复计，否则卧推会把胸和三头
+    各算一遍，总量虚高。库 metadata 缺失时跳过——宁可不提示，不报假数字。
+    """
+    if not exercise_meta:
+        return []
+    from src.core.muscle_groups import group_of
+
+    totals: dict[str, int] = {}
+    contributors: dict[str, list] = {}
+    for idx, day in enumerate(result.get("days") or []):
+        if not isinstance(day, dict):
+            continue
+        for e in day.get("exercises") or []:
+            if not isinstance(e, dict):
+                continue
+            meta = exercise_meta.get(e.get("name") or "") or {}
+            muscles = meta.get("target_muscles") or []
+            if not muscles:
+                continue
+            group = group_of(muscles[0])
+            sets = _ex_sets(e)
+            totals[group] = totals.get(group, 0) + sets
+            contributors.setdefault(group, []).append(
+                (sets, _day_label(day, idx), e.get("name")))
+    notices = []
+    for group, total in totals.items():
+        if total <= WEEKLY_MUSCLE_SET_CAP:
+            continue
+        need = total - WEEKLY_MUSCLE_SET_CAP
+        parts = []
+        for sets, dlabel, name in sorted(contributors[group],
+                                         key=lambda t: (-t[0], t[1])):
+            if need <= 0:
+                break
+            if sets <= 1:
+                continue
+            cut = min(need, sets - 1)
+            need -= cut
+            parts.append(f"第{dlabel}天的「{name}」减 {cut} 组")
+        advice = "、".join(parts)
+        if need > 0:
+            advice = (advice + "，" if advice else "") + \
+                f"其余 {need} 组把该部位的一次训练改为隔次安排"
+        notices.append(
+            f"一周「{group}」合计 {total} 组，超过每周 {WEEKLY_MUSCLE_SET_CAP} 组的"
+            f"恢复上限；建议{advice or '把该部位的一次训练改为隔次安排'}")
+    return notices
+
+
+#: 复合器械写法的拆分符：库里存在「绳索或弹力带」「跳箱、杠铃杆」这类条目，
+#: 任一成分拥有即视为满足。
+_EQUIPMENT_SPLIT_RE = re.compile(r"[或、，,/]")
+_EQUIPMENT_ALIASES = {"徒手": "自重", "无器械": "自重", "瑜伽垫": "瑜伽垫"}
+
+
+def equipment_notices(result: dict, profile: dict | None,
+                      exercise_meta: dict | None) -> list[str]:
+    """器械清单字面缺件的最终结论：哪些动作、缺什么、两条出路。
+
+    只查动作库 equipment 字段与档案清单的字面匹配；动作描述里隐含的器械需求
+    （如卧推要凳）由审查器以 user_tip 补充——两者信息不重叠。
+    档案没填器械时不提示：不知道用户有什么，指责他缺件是误报。
+    清单未经用户确认（equipment_confirmed=False，按场景推的）时用假设口吻：
+    系统没有资格断言用户家里没有什么。
+    """
+    if not exercise_meta or not isinstance(profile, dict):
+        return []
+    owned_raw = profile.get("available_equipment") or []
+    if isinstance(owned_raw, str):
+        owned_raw = [owned_raw]
+    owned = {_EQUIPMENT_ALIASES.get(str(o).strip(), str(o).strip())
+             for o in owned_raw if str(o).strip()}
+    if not owned:
+        return []
+    missing: dict[str, list[str]] = {}
+    for day in result.get("days") or []:
+        if not isinstance(day, dict):
+            continue
+        for e in day.get("exercises") or []:
+            if not isinstance(e, dict):
+                continue
+            name = e.get("name") or ""
+            meta = exercise_meta.get(name) or {}
+            eq = str(meta.get("equipment") or "").strip()
+            if not eq:
+                continue
+            parts = {_EQUIPMENT_ALIASES.get(p.strip(), p.strip())
+                     for p in _EQUIPMENT_SPLIT_RE.split(eq) if p.strip()}
+            if parts & owned:
+                continue
+            if name not in missing.setdefault(eq, []):
+                missing[eq].append(name)
+    return [
+        (
+            f"计划里的{'、'.join('「' + n + '」' for n in names)}需要{eq}，你的器械清单里没有；"
+            f"建议在「编辑资料」里补上{eq}，或重新生成一份按你现有器械编排的计划"
+            if profile.get("equipment_confirmed") else
+            f"计划里的{'、'.join('「' + n + '」' for n in names)}会用到{eq}；如果你家里没有，"
+            f"可以换成不需要{eq}的同类动作（动作说明里有替代做法），"
+            f"或在「编辑资料」里核对器械清单后重新生成"
+        )
+        for eq, names in missing.items()
+    ]
+
+
 def finalize_result(result: dict, checks: list[dict], rewrite_count: int,
                     *, provider_degraded: bool = False,
                     expected_goal: str | None = None,
-                    known_exercise_names=None) -> dict:
+                    known_exercise_names=None,
+                    profile: dict | None = None,
+                    exercise_meta: dict | None = None) -> dict:
     """Normalize one terminal state and decide whether persistence is allowed.
 
     ``known_exercise_names`` 可选：动作库全部动作名的集合。传入时会校验计划中的
     动作名是否存在，把库外动作记为 ``unknown_exercises`` 并强制送审。
     不传则跳过该校验（老调用方保持原行为）。
+
+    ``profile`` / ``exercise_meta`` 可选：用户档案与动作库 metadata
+    （name → equipment/target_muscles/exercise_type）。传入时交付的 ``warnings``
+    由确定性训练量/器械结论与审查器 ``user_tip`` 组装——用户只看到最终结论，
+    内部审计笔记留在 ``active_issues``。不传时训练量仍按计划自身组数计算，
+    器械与每周部位结论跳过（缺依据宁可不提示）。
     """
     result = dict(result) if isinstance(result, dict) else {}
     checks = checks if isinstance(checks, list) else []
@@ -336,10 +591,6 @@ def finalize_result(result: dict, checks: list[dict], rewrite_count: int,
             if value not in active_issue_values and value not in seen_resolved:
                 seen_resolved.add(value)
                 resolved_issues.append(issue)
-    warnings = [
-        issue.get("issue", str(issue)) if isinstance(issue, dict) else str(issue)
-        for issue in active_issues
-    ]
     try:
         validate_training_plan(result)
         schema_valid = True
@@ -371,10 +622,9 @@ def finalize_result(result: dict, checks: list[dict], rewrite_count: int,
     # 定位修正：库外动作是"值得让用户知道"，不是"可能有害"。真正的安全
     # 拦截保持不变——伤病冲突、danger 级建议、低置信度仍然阻断。
     unknown_exercises = collect_unknown_exercises(result, known_exercise_names)
-    if unknown_exercises:
-        warnings = warnings + [
-            f"动作「{name}」不在动作库中，请确认动作名称是否正确" for name in unknown_exercises
-        ]
+    unknown_notices = [
+        f"动作「{name}」不在动作库中，请确认动作名称是否正确" for name in unknown_exercises
+    ]
 
     # 功能性受限（活动度/柔韧/僵硬）的做法调整建议：**随计划一起交付**，不进任何闸门。
     #
@@ -387,8 +637,26 @@ def finalize_result(result: dict, checks: list[dict], rewrite_count: int,
         str(c) for c in (final.get("review_cautions") or result.get("review_cautions") or [])
         if str(c).strip()
     ]
-    if cautions:
-        warnings = warnings + cautions
+
+    # ── 交付层组装：用户看到的是"最终结论"，不是审查笔记 ──────────────
+    # 顺序：既有确定性消息（如摘除冲突动作的回执）→ 做法调整 caution →
+    # 审查器给用户的最终答案（user_tip）→ 确定性训练量/器械结论 → 库外动作。
+    # 训练量类 issue 一律丢弃：组数由上面两个确定性函数算出，模型口算的
+    # 第二份数字（实测 23 组与 21 组并存）只会让用户不知道信哪个。
+    notices = [str(w) for w in (result.get("warnings") or []) if str(w).strip()]
+    notices += cautions
+    for issue in active_issues:
+        raw = issue.get("issue", str(issue)) if isinstance(issue, dict) else str(issue)
+        if _is_volume_issue(str(raw)):
+            continue
+        tip = user_facing_issue_text(issue, profile)
+        if tip:
+            notices.append(tip)
+    notices += session_volume_notices(result, exercise_meta)
+    notices += weekly_volume_notices(result, exercise_meta)
+    notices += equipment_notices(result, profile, exercise_meta)
+    notices += unknown_notices
+    warnings = list(dict.fromkeys(notices))
 
     requires_review = final.get("requires_human_review") is True
     confidence = final.get("confidence")

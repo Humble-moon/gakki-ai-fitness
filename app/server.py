@@ -229,6 +229,8 @@ class PlanRequest(BaseModel):
     available_equipment: list[str] = ["哑铃", "杠铃"]
     # 可用器械列表，默认 ["哑铃", "杠铃"]。
     # 有意不加 min_length：徒手/零器械是合法场景，必须能生成计划。
+    equipment_confirmed: bool = False
+    # 清单是否经用户核对确认；未确认时器械提示一律假设口吻（见 schemas 同名字段）
     days_per_week: int = Field(4, ge=1, le=7)
     # 每周训练天数，默认 4，合法范围 1~7
     injuries: list[str] = []

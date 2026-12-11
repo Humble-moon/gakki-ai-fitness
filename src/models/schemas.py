@@ -63,6 +63,13 @@ class UserProfileInput(BaseModel):
     # 入口的 PlanRequest（app/server.py）放行了空列表，转成 UserProfileInput
     # 时才在这里炸掉，异常还没人接。校验要松就松在入口，不能靠下游兜底。
 
+    equipment_confirmed: bool = False
+    # 器械清单是否经用户本人核对确认。False 表示清单只是按训练场景推的
+    # （居家→哑铃/自重/弹力带），用户没见过也没认过——此时一切器械相关
+    # 提示必须用假设口吻（"如果你没有…"），不得断言用户有什么/没什么。
+    # 实测事故：系统拿默认场景推断的清单断言"你的器械清单只有哑铃…"，
+    # 用户从未填过清单，看到一屏自己被代表的事实，完全不知道从何而来。
+
     days_per_week: int = Field(..., ge=1, le=7)
     # 每周训练天数，合法范围 1~7
 

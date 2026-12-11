@@ -188,7 +188,10 @@ class TestPayloads:
         result = df.finalize_diet_result(
             _plan(), [_check(issues=[{"issue": "[规则引擎] 牛奶与乳糖不耐冲突（触发词: 乳）"}])],
             0, expected_goal="增肌")
-        assert "[规则引擎]" in result["warnings"][0]  # 原始数据保留（分类依赖它）
+        # 双文本契约（2026-12-11）：原文保留在 active_issues 供分类/审计，
+        # warnings 从交付层起就只装剥过标记的用户可见文本。
+        assert "[规则引擎]" in result["active_issues"][0]["issue"]
+        assert "[规则引擎]" not in result["warnings"][0]
         payload = df.diet_generation_failed_payload(result)
         assert "[规则引擎]" not in payload["warnings"][0]
         assert "触发词" not in payload["warnings"][0]

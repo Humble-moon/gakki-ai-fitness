@@ -133,16 +133,44 @@ class Orchestrator:
 
     def _finalize_result(self, result: dict, checks: list[dict], rewrite_count: int,
                          *, provider_degraded: bool = False,
-                         expected_goal: str | None = None) -> dict:
+                         expected_goal: str | None = None,
+                         profile: dict | None = None) -> dict:
         """Normalize one terminal state and decide whether persistence is allowed.
 
         一并注入动作库名单：重写可能引入库中不存在的动作名，
         该类计划即使 LLM 判 safe 也必须送审。
+        档案与动作库 metadata 一并注入：交付提示里的训练量/器械结论由确定性
+        计算产出——用户看到最终结论，审查笔记留在内部。
         """
         return plan_finalization.finalize_result(
             result, checks, rewrite_count,
             provider_degraded=provider_degraded, expected_goal=expected_goal,
-            known_exercise_names=self._library_exercise_names())
+            known_exercise_names=self._library_exercise_names(),
+            profile=profile, exercise_meta=self._library_exercise_meta())
+
+    def _library_exercise_meta(self) -> dict:
+        """动作库 metadata（name → equipment/target_muscles/exercise_type）。
+
+        与 _library_exercise_names 同一取数通道、同一失败口径：查库失败返回
+        空 dict，确定性提示跳过缺依据的维度，而不是让生成流程失败。
+        """
+        cached = getattr(self, "_library_meta", None)
+        if cached is None:
+            try:
+                # 延迟导入：避免 core 与 mcp 层在模块加载期相互引用。
+                from src.mcp.exercise_server import list_all_exercises
+
+                cached = {
+                    item["name"]: {key: item.get(key) for key in
+                                   ("equipment", "target_muscles", "exercise_type")}
+                    for item in list_all_exercises(limit=2000)
+                    if isinstance(item, dict) and item.get("name")
+                }
+            except Exception as exc:  # noqa: BLE001 - 增强校验失败不应中断生成
+                logger.warning("[orchestrator] 动作库 metadata 获取失败，跳过器械/部位提示：%s", exc)
+                cached = {}
+            self._library_meta = cached
+        return cached
 
     def _review_pending_result(self, profile: dict, query: str, result: dict,
                                athlete_key: str | None = None) -> dict:
@@ -273,7 +301,8 @@ class Orchestrator:
 
         result = self._finalize_result(result, all_checks, rewrite_count,
                                        provider_degraded=provider_degraded,
-                                       expected_goal=expected_goal)
+                                       expected_goal=expected_goal,
+                                       profile=profile_dict)
         if not plan_goal_matches(result, expected_goal):
             raise GoalConsistencyError("训练计划目标与用户目标不一致")
         result["explain"] = build_explanation(
@@ -407,7 +436,8 @@ class Orchestrator:
             yield ("factcheck_done", {"safe": check.get("is_safe", True), "issues": len(check.get("issues", [])), "confidence": check.get("confidence", 0)})
         result = self._finalize_result(result, all_checks, rewrite_count,
                                        provider_degraded=provider_degraded,
-                                       expected_goal=expected_goal)
+                                       expected_goal=expected_goal,
+                                       profile=profile_dict)
         if not plan_goal_matches(result, expected_goal):
             yield ("error", {"code": GoalConsistencyError.code, "message": "生成结果与目标不符，请重试"})
             return
