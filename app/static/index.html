@@ -4664,8 +4664,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 .plan-desk { padding: clamp(16px, 2.6vw, 32px); background: var(--bg-elevated); border: 1px solid var(--steel); border-radius: var(--radius-md); }
 .desk-head, .plan-conditions { display: flex; align-items: center; gap: 16px; }
+.diet-desk-head, .qa-desk-head { margin-bottom: 10px; }
 .desk-head h2, .analysis-title { color: var(--text-primary); font-size: clamp(22px, 2.8vw, 34px); line-height: 1.2; }
-#coach-trio { flex: none; width: 120px; min-height: 120px; }
+#coach-trio { flex: none; display: flex; align-items: flex-end; gap: 2px; min-height: 96px; }
 .coach-byline, .desk-signature, .plan-conditions p, .query-field-label small { color: var(--text-secondary); font-size: 13px; }
 .coach-byline { margin: 0 0 6px; }
 .desk-signature { display: block; margin-top: 6px; letter-spacing: .06em; }
@@ -4694,7 +4695,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .profile-panel .account-block { grid-column: 2; grid-row: 1; }
   .profile-panel .profile-toggle { border: 1px solid var(--steel-light); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-secondary); }
   .feature-tabs > .tab-btn { font-size: 12px; }
-  #coach-trio { width: 80px; min-height: 80px; }
+  #coach-trio { min-height: 44px; gap: 0; }
+  /* 窄屏横排会把文案列挤成三四行折行：桌头改竖排，三人团一行、文案整宽。 */
+  .plan-desk .desk-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .desk-head { gap: 12px; }
 }
 
@@ -5013,8 +5016,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <section class="tab-content active feature-panel" id="panel-plan" role="tabpanel" aria-labelledby="tab-plan">
       <section class="plan-desk" aria-labelledby="plan-desk-title">
         <header class="desk-head">
-          <div id="coach-trio" class="coach-trio" aria-hidden="true"><span data-coach="tie" data-coach-size="120" data-coach-m="80"></span></div>
-          <div><p class="coach-byline">阿铁 · 训练教练</p><h2 id="plan-desk-title">安排这周的训练</h2><small class="desk-signature" lang="en">Ready to Forge</small></div>
+          <div id="coach-trio" class="coach-trio" aria-hidden="true"><span data-coach="tie" data-coach-size="96" data-coach-m="44"></span><span data-coach="man" data-coach-size="72" data-coach-m="36"></span><span data-coach="zhi" data-coach-size="72" data-coach-m="36"></span></div>
+          <div><p class="coach-byline">教练团 · 阿铁 / 小满 / 小知</p><h2 id="plan-desk-title">安排这周的训练</h2><small class="desk-signature" lang="en">Ready to Forge</small></div>
         </header>
         <div id="plan-conditions" class="plan-conditions">
           <div><strong>本次条件</strong><p id="profile-summary-text" aria-live="polite"></p></div>
@@ -5093,7 +5096,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <section class="tab-content feature-panel qa-workspace" id="panel-qa" role="tabpanel" aria-labelledby="tab-qa">
       <header class="qa-header" id="qa-header">
         <div class="qa-header-main">
-          <p class="coach-byline">小知 · 动作与知识讲解</p><h2>知识问答</h2>
+          <div class="desk-head qa-desk-head">
+            <span data-coach="zhi" data-coach-size="56" data-coach-m="44"></span>
+            <div><p class="coach-byline">小知 · 问答教练</p><h2>知识问答</h2></div>
+          </div>
           <p class="qa-lead">训练、动作、恢复、营养都可以问。回答会标注依据，涉及伤病时会提醒你就医。</p>
         </div>
         <div class="qa-header-actions">
@@ -5301,7 +5307,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       </div>
 
       <div class="tab-content diet-subpanel active" id="panel-diet-generate" role="tabpanel" aria-labelledby="tab-diet-generate">
-        <p class="coach-byline">小满 · 饮食搭配</p>
+        <div class="desk-head diet-desk-head">
+          <span data-coach="man" data-coach-size="72" data-coach-m="52"></span>
+          <div><p class="coach-byline">小满 · 营养教练</p><h2 class="analysis-title">安排这周的饮食</h2></div>
+        </div>
         <div class="feature-card">
           <div class="result-header">
             <h3>生成饮食计划</h3>

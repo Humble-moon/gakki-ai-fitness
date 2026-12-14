@@ -105,26 +105,31 @@ def run_coaches(script, setup=''):
     assert proc.returncode == 0, proc.stderr
 
 
-@pytest.mark.parametrize('hero_shape', [
-    '',  # Empty art slot; the neighboring HTML owns the byline.
-    "slot('tie',hero);",  # Current workbench uses a dedicated child slot.
-    "hero.dataset.coach = 'tie';",
-    "hero.id = ''; hero.className = 'coach-trio'; slot('tie',hero); slot('man',hero); slot('zhi',hero);",
+@pytest.mark.parametrize('hero_shape,expected', [
+    ('', 1),  # Empty art slot; the neighboring HTML owns the byline.
+    ("slot('tie',hero);", 1),  # Single-coach shell still mounts one portrait.
+    ("hero.dataset.coach = 'tie';", 1),
+    ("hero.id = ''; hero.className = 'coach-trio'; slot('tie',hero); slot('man',hero); slot('zhi',hero);", 3),
 ])
-def test_single_hero_preserves_static_identity_and_idempotent_mounts(hero_shape):
+def test_hero_mounts_authored_trio_and_legacy_shells_idempotently(hero_shape, expected):
     run_coaches(r"""
     injectCoaches();
-    assert.equal(hero.querySelectorAll('img').length, 1);
+    assert.equal(hero.querySelectorAll('img').length, EXPECT);
     const portrait = hero.querySelector('img').parentNode;
     assert.match(portrait.getAttribute('aria-label'), /阿铁/);
     assert(portrait.parentNode.classList.contains('coach-hero'));
     assert(hero.contains(identity)); assert.equal(hero.querySelectorAll('.coach-signature').length, 0);
-    for (const extra of hero.querySelectorAll('[data-coach]').filter(s => s.dataset.coach !== 'tie')) {
-      assert(extra.hidden); // No empty legacy placeholder shifts the hero off-center.
+    // authored 挂载点全部装配，不再隐藏「多余」占位——三人教练团是定稿观感。
+    for (const s of hero.querySelectorAll('[data-coach]')) assert(!s.hidden);
+    if (EXPECT === 3) {
+      const labels = [...hero.querySelectorAll('img')].map(i => i.parentNode.getAttribute('aria-label')).join('|');
+      assert.match(labels, /小满/); assert.match(labels, /小知/);
     }
     assert.match(diet.querySelector('.coach-signature').textContent, /小满.*营养/);
-    assert.equal(coachHandles.length, 2);
-    """, setup=hero_shape)
+    assert.equal(coachHandles.length, EXPECT + 1);
+    injectCoaches(); // 幂等：重复装配不叠影
+    assert.equal(hero.querySelectorAll('img').length, EXPECT);
+    """, setup=hero_shape + f'\nconst EXPECT = {expected};')
 
 
 @pytest.mark.parametrize('coach_id', ['tie', 'man', 'zhi'])
@@ -158,17 +163,20 @@ def test_seven_states_and_three_approved_stickers_without_spoken_overlays():
 
 def test_same_state_replaces_hold_and_detached_portraits_release_all_work():
     run_coaches(r"""
+    // 加载期 injectCoaches 已挂英雄位/饮食位；待机小动作调度各占一个 timer，
+    // 故以加载基线计数：本用例只验证「被测手柄自己的 timer 随状态替换/卸载释放」。
+    const base = timers.size;
     const s = slot('zhi'), h = mountCoach(s,'zhi',36); // App assembles the turn before insertion.
     body.appendChild(s); setCoachState(h,'happy',{holdMs:100});
-    setCoachState(h,'happy',{holdMs:200}); assert.equal(timers.size,1);
+    setCoachState(h,'happy',{holdMs:200}); assert.equal(timers.size,base+1);
     const moved = body.appendChild(new El('section')); moved.appendChild(s);
     onMutation([{removedNodes:[s]}]); assert(coachHandles.includes(h));
     s.replaceChildren(); onMutation([{removedNodes:[h.root]}]);
-    assert(!coachHandles.includes(h)); assert.equal(timers.size,0);
-    coachTalk(h); assert.equal(timers.size,0);
+    assert(!coachHandles.includes(h)); assert.equal(timers.size,base);
+    coachTalk(h); assert.equal(timers.size,base);
     const again = mountCoach(s,'zhi',36); assert(again && again !== h);
     setCoachState(again,'celebrate',{holdMs:100}); moved.remove();
-    onMutation([{removedNodes:[moved]}]); assert(!coachHandles.includes(again)); assert.equal(timers.size,0);
+    onMutation([{removedNodes:[moved]}]); assert(!coachHandles.includes(again)); assert.equal(timers.size,base);
     """)
 
 

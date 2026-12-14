@@ -28,7 +28,8 @@ def test_plan_has_one_reading_and_submission_order():
     ids = panel.xpath('.//*[@id]/@id')
     assert ids.index('plan-conditions') < ids.index('plan-query') < ids.index('btn-generate')
     assert len(PAGE.xpath('//*[@id="btn-generate"]')) == 1
-    assert PAGE.get_element_by_id('coach-trio').xpath('descendant-or-self::*/@data-coach') == ['tie']
+    # 2026-12-14 用户要求教练团回到首屏：英雄位 authored 三人，不再是单只阿铁。
+    assert PAGE.get_element_by_id('coach-trio').xpath('descendant-or-self::*/@data-coach') == ['tie', 'man', 'zhi']
     assert panel.xpath('.//*[@id="plan-result"]//*[contains(@class,"welcome-area")]')
 
 
