@@ -67,13 +67,13 @@ class RedisClient:
             value : str  - 要缓存的字符串值
             ex    : int  - 过期时间（秒），None 表示永不过期
         返回值：
-            无
+            bool - Redis 是否确认写入
 
         核心逻辑：
             直接调用 Redis SET 命令写入键值对。
             ex 参数控制缓存自动过期，防止内存无限增长。
         """
-        self.conn.set(key, value, ex=ex)
+        return self.conn.set(key, value, ex=ex) is True
 
     def delete(self, key: str):
         """

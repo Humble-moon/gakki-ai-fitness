@@ -50,7 +50,7 @@ class LongTermMemory:
         self.redis = RedisClient()
         self.prefix = "memory:user:"
 
-    def save_preference(self, user_id: int | str, key: str, value):
+    def save_preference(self, user_id: int | str, key: str, value) -> bool:
         """保存用户偏好项，自动附加时间戳。
 
         存储格式: {"v": <value>, "ts": "2026-07-29T10:30:00Z"}
@@ -64,7 +64,7 @@ class LongTermMemory:
             "v": value,
             "ts": datetime.now(timezone.utc).isoformat(),
         }
-        self.redis.set(f"{self.prefix}{user_id}:pref:{key}", json.dumps(record))
+        return self.redis.set(f"{self.prefix}{user_id}:pref:{key}", json.dumps(record))
 
     def get_preferences(self, user_id: int | str) -> dict:
         """
@@ -102,7 +102,8 @@ class LongTermMemory:
                 prefs[key_name] = data
         return prefs
 
-    def get_preferences_detailed(self, user_id: int | str) -> dict[str, dict]:
+    def get_preferences_detailed(self, user_id: int | str, *,
+                                 exclude: tuple[str, ...] = ()) -> dict[str, dict]:
         """读取全部偏好项并**保留写入时间**，供记忆面板展示新鲜度。
 
         与 get_preferences() 的分工：后者把存储结构 {"v": ..., "ts": ...}
@@ -118,6 +119,8 @@ class LongTermMemory:
         for key_bytes in self.redis.conn.scan_iter(match=pattern, count=20):
             key_str = key_bytes.decode() if isinstance(key_bytes, bytes) else key_bytes
             key_name = key_str.split(":pref:")[-1]
+            if key_name in exclude:
+                continue
             raw = self.redis.get(key_str)
             if not raw:
                 continue
@@ -314,78 +317,42 @@ class LongTermMemory:
                 return injuries
         return []
 
-    def build_context_for_prompt(self, user_id: int) -> str:
-        """
-        构建可注入 Prompt 的用户画像上下文文本。
+    def build_context_for_prompt(self, user_id: int | str) -> str:
+        """通用画像只读一次，已确认的训练调整由训练历史专用路径读取。"""
+        from src.core.training_history import ADJUSTMENT_KEY
 
-        参数：
-            user_id: int  - 用户唯一 ID
+        details = self.get_preferences_detailed(user_id, exclude=(ADJUSTMENT_KEY,))
+        prefs = {key: item["value"] for key, item in details.items()}
+        profile = prefs.get("profile")
+        injuries = prefs.get("injuries")
+        if "injuries" not in prefs and isinstance(profile, dict):
+            injuries = profile.get("injuries")
+            if not isinstance(injuries, list):
+                injuries = []
+        elif "injuries" in prefs and not isinstance(injuries, list):
+            injuries = [injuries]
 
-        返回值：
-            str            - 格式化的用户画像文本，如：
-                            "用户偏好：{'goal': '增肌', 'level': '初级'}
-                            伤病史：['肩袖损伤']"
-                            没有数据时返回空串 ""
-
-        核心逻辑：
-        1. 调用 get_preferences() 和 get_injury_history() 获取全部用户信息。
-        2. 如果有偏好，添加 "用户偏好：..." 行（剔除 profile/habits 两个已单独成行的键）。
-        3. 如果有伤病史，添加 "伤病史：..." 行。
-        4. 如果有运动习惯，添加 "运动习惯：..." 行。
-        5. 用换行符拼接。
-
-        使用场景：
-        编排引擎在构建 Planner / Writer 的 user message 时，
-        调用此方法获取用户画像字符串，拼接到 prompt 中。
-        """
-        prefs = self.get_preferences(user_id)
-        injuries = self.get_injury_history(user_id)
-        ages = self._get_preference_ages(user_id)
         parts = []
-        # profile 是整份画像快照，其 injuries 与 habits 分别由下面的独立行呈现。
-        # 若整字典 dump，同一事实会在提示词里出现两次——既浪费上下文，也容易
-        # 让模型把重复误读为强调。
-        visible = {k: v for k, v in prefs.items() if k not in ("profile", "habits")}
+        visible = {k: v for k, v in prefs.items() if k not in ("profile", "habits", "injuries")}
         if visible:
             parts.append(f"用户偏好：{visible}")
-            # 附加新鲜度信息（超过 30 天的标记为"较早"）
-            if ages:
-                stale = [f"{k}({ages[k]})" for k in ages if "天前" in ages[k] and
-                         any(d in ages[k] for d in ["30", "60", "90"])]
-                if stale:
-                    parts.append(f"以下偏好记录较旧，可能已过时：{', '.join(stale)}")
+            stale = []
+            now = datetime.now(timezone.utc)
+            for key, item in details.items():
+                ts = item["updated_at"]
+                if not ts:
+                    continue
+                try:
+                    days = (now - datetime.fromisoformat(ts)).days
+                except (ValueError, TypeError):
+                    continue
+                if days > 30 and any(d in str(days) for d in ("30", "60", "90")):
+                    stale.append(f"{key}({days}天前)")
+            if stale:
+                parts.append(f"以下偏好记录较旧，可能已过时：{', '.join(stale)}")
         if injuries:
             parts.append(f"伤病史：{injuries}")
         habits = prefs.get("habits")
         if habits:
             parts.append(f"运动习惯：{habits}")
         return "\n".join(parts)
-
-    def _get_preference_ages(self, user_id: int) -> dict[str, str]:
-        """获取各偏好的时间描述。如 {'goal': '3天前', 'injuries': '90天前'}。"""
-        ages = {}
-        now = datetime.now(timezone.utc)
-        pattern = f"{self.prefix}{user_id}:pref:*"
-        for key_bytes in self.redis.conn.scan_iter(match=pattern, count=20):
-            key_str = key_bytes.decode() if isinstance(key_bytes, bytes) else key_bytes
-            key_name = key_str.split(":pref:")[-1]
-            raw = self.redis.get(key_str)
-            if not raw:
-                continue
-            try:
-                data = json.loads(raw)
-                ts_str = data.get("ts") if isinstance(data, dict) else None
-                if ts_str:
-                    ts = datetime.fromisoformat(ts_str)
-                    delta = now - ts
-                    if delta.days > 90:
-                        ages[key_name] = f"{delta.days}天前"
-                    elif delta.days > 30:
-                        ages[key_name] = f"{delta.days}天前"
-                    elif delta.days > 0:
-                        ages[key_name] = f"{delta.days}天前"
-                    else:
-                        ages[key_name] = "今天"
-            except Exception:
-                continue
-        return ages

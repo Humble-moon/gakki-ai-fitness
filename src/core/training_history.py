@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from math import isfinite
 
 from src.core.training_analytics import compute_stats
 
@@ -33,55 +34,68 @@ MAX_EXERCISES_IN_CONTEXT = 6
 
 def build_training_context(athlete_key: str | None, *, store=None, long_term=None,
                            weeks: int = 8) -> str:
-    """构建注入生成 Prompt 的训练历史上下文文本。
+    """兼容只消费提示词文本的调用方。"""
+    return build_training_inputs(athlete_key, store=store, long_term=long_term, weeks=weeks)[0]
 
-    输入：
-        athlete_key: 稳定运动员标识；为空时直接返回空串
-        store / long_term: 依赖注入，便于测试；缺省时惰性构造真实实现
-        weeks: 回溯的周数
 
-    输出：
-        可直接拼进 Prompt 的文本块；任何异常或无数据时返回空串
-
-    核心逻辑：
-        1. 读训练日志 → 2. 聚合统计 → 3. 读已确认调整 → 4. 渲染成紧凑文本
-    """
+def build_training_inputs(athlete_key: str | None, *, store=None, long_term=None,
+                          weeks: int = 8) -> tuple[str, dict]:
+    """各读一次日志和已确认调整，同时生成提示词和其可展示的摘要。"""
     if not athlete_key:
-        return ""
+        return "", {}
 
+    ref = {"history_status": "unavailable", "adjustments_status": "unavailable",
+           "adjustments": []}
+    sections = []
     try:
         store = store if store is not None else _default_store()
-        if store is None or not getattr(store, "enabled", True):
-            return ""
+        if store is not None and getattr(store, "enabled", True):
+            logs = store.get_logs(athlete_key, weeks=weeks)
+            if getattr(store, "enabled", True):  # 首次查询可能触发建表失败、返回 []
+                stats = compute_stats(logs)
+                text = _render_stats(stats, weeks)
+                ref["history_status"] = "included" if text else "empty"
+                if text:
+                    totals = stats["totals"]
+                    ref["history"] = {
+                        "weeks": weeks, "sessions": totals["sessions"],
+                        "completion_pct": round(totals["avg_completion"] * 100),
+                        "avg_rpe": totals["avg_rpe"],
+                    }
+                    sections.append(text)
+    except Exception as exc:  # 增强项失败不阻断生成，也不借用别人的数据
+        ref["history_status"] = "unavailable"
+        logger.warning("读取训练记录失败: %s", type(exc).__name__)
 
-        logs = store.get_logs(athlete_key, weeks=weeks)
-        if not logs:
-            return ""
+    try:
+        text, adjustments = _render_adjustments(_read_adjustments(athlete_key, long_term))
+        ref["adjustments_status"] = "included" if text else "empty"
+        ref["adjustments"] = adjustments
+        if text:
+            sections.append(text)
+    except Exception as exc:
+        logger.warning("读取训练调整失败: %s", type(exc).__name__)
+    return "\n\n".join(sections), ref
 
-        sections = [_render_stats(compute_stats(logs), weeks)]
-        adjustments = load_adjustments(athlete_key, long_term=long_term)
-        if adjustments:
-            sections.append(_render_adjustments(adjustments))
-        return "\n\n".join(s for s in sections if s)
-    except Exception as exc:  # 增强项失败绝不能阻断生成
-        logger.warning("构建训练历史上下文失败，按无历史处理: %s", exc)
-        return ""
+
+def can_use_shared_plan_cache(training_context: str, reference: dict, profile_context: str) -> bool:
+    """缓存不复用个性化输入，也不掩盖本次历史读取失败。"""
+    return not (training_context or profile_context or any(
+        reference.get(key) == "unavailable" for key in ("history_status", "adjustments_status")
+    ))
 
 
 def save_adjustments(athlete_key: str | None, items: list[dict] | None,
                      *, long_term=None) -> bool:
     """保存用户确认采纳的调整项。返回是否保存成功。
 
-    存 Redis 而不是新建一张表：长期记忆本来就是「跨会话、用户级、无 TTL」的
-    持久层，语义完全匹配；且它已有把偏好渲染进 Prompt 的机制。少一张表就少
-    一处 ORM 漂移面和建表点。
+    与画像共用存储，但只从专用路径读取，应用调整有效期。
     """
     if not athlete_key or not items:
         return False
     try:
         long_term = long_term if long_term is not None else _default_long_term()
-        long_term.save_preference(athlete_key, ADJUSTMENT_KEY, items)
-        return True
+        return long_term.save_preference(athlete_key, ADJUSTMENT_KEY, items) is True
     except Exception as exc:
         logger.warning("保存训练调整失败: %s", exc)
         return False
@@ -94,26 +108,25 @@ def load_adjustments(athlete_key: str | None, *, long_term=None,
     直接读 Redis 原始值而非 get_preferences()：后者只返回 value、丢掉了
     时间戳，而过期判断恰恰依赖时间戳。
     """
+    try:
+        return _read_adjustments(athlete_key, long_term, ttl_days)
+    except Exception as exc:
+        logger.warning("读取训练调整失败: %s", type(exc).__name__)
+        return []
+
+
+def _read_adjustments(athlete_key, long_term, ttl_days=ADJUSTMENT_TTL_DAYS) -> list[dict]:
     if not athlete_key:
         return []
-    try:
-        long_term = long_term if long_term is not None else _default_long_term()
-        raw = long_term.redis.get(f"{long_term.prefix}{athlete_key}:pref:{ADJUSTMENT_KEY}")
-        if not raw:
-            return []
-
-        data = json.loads(raw)
-        if not isinstance(data, dict):
-            return []
-
-        if _is_expired(data.get("ts"), ttl_days):
-            return []
-
-        value = data.get("v", data)
-        return value if isinstance(value, list) else []
-    except Exception as exc:
-        logger.warning("读取训练调整失败: %s", exc)
+    long_term = long_term if long_term is not None else _default_long_term()
+    raw = long_term.redis.get(f"{long_term.prefix}{athlete_key}:pref:{ADJUSTMENT_KEY}")
+    if not raw:
         return []
+    data = json.loads(raw)
+    if not isinstance(data, dict) or _is_expired(data.get("ts"), ttl_days):
+        return []
+    value = data.get("v")
+    return value if isinstance(value, list) else []
 
 
 # ----------------------------------------------------------------------
@@ -170,33 +183,40 @@ def _describe_exercise(ex: dict) -> str:
     return f"{name}：" + "，".join(parts)
 
 
-def _render_adjustments(adjustments: list[dict]) -> str:
-    """渲染已确认的调整，让模型知道用户此前做过哪些决定。"""
-    lines = ["【用户已确认的调整（应在本次计划中延续）】"]
+_ADJUSTMENT_LABELS = {"progress": "加重", "deload": "减载", "volume_cut": "减量", "swap": "替换"}
+
+
+def _render_adjustments(adjustments: list[dict]) -> tuple[str, list[dict]]:
+    """同一批有效条目渲染提示词和摘要；摘要不带自由文本、动作名或内部 ID。"""
+    lines = []
+    reference = []
     for item in adjustments[:MAX_EXERCISES_IN_CONTEXT]:
         if not isinstance(item, dict):
             continue
-        name = item.get("exercise_name", "")
-        suggested = item.get("suggested") or {}
-        kind = item.get("type", "")
-        weight = suggested.get("weight")
-        if weight:
-            lines.append(f"- {name}：目标重量 {weight:g}kg（{_kind_label(kind)}）")
-        elif suggested.get("sets_delta"):
-            lines.append(f"- {name}：组数调整 {suggested['sets_delta']:+d} 组（{_kind_label(kind)}）")
-        elif suggested.get("action"):
-            lines.append(f"- {name}：建议替换动作（{_kind_label(kind)}）")
-    return "\n".join(lines) if len(lines) > 1 else ""
-
-
-def _kind_label(kind: str) -> str:
-    """把内部类型名转成中文标签，避免内部术语泄漏进 Prompt。"""
-    return {
-        "progress": "加重",
-        "deload": "减载",
-        "volume_cut": "减量",
-        "swap": "替换",
-    }.get(kind, kind)
+        name, kind, suggested = (item.get(key) for key in ("exercise_name", "type", "suggested"))
+        if not isinstance(name, str) or not name.strip() or not isinstance(suggested, dict):
+            continue
+        if not isinstance(kind, str) or kind not in _ADJUSTMENT_LABELS:
+            continue
+        label = _ADJUSTMENT_LABELS[kind]
+        entry = {"type": kind, "label": label}
+        weight, sets = suggested.get("weight"), suggested.get("sets_delta")
+        if (kind in {"progress", "deload"} and type(weight) in (int, float)
+                and 0 < weight and isfinite(weight)):
+            entry["target_weight_kg"] = weight
+            text = f"目标重量 {weight:g}kg"
+        elif kind == "volume_cut" and type(sets) is int and sets != 0:
+            entry["sets_delta"] = sets
+            text = f"组数调整 {sets:+d} 组"
+        elif kind == "swap" and suggested.get("action") == "replace":
+            text = "建议替换动作"
+        else:
+            continue
+        lines.append(f"- {name}：{text}（{label}）")
+        reference.append(entry)
+    if not lines:
+        return "", []
+    return "\n".join(["【用户已确认的调整（供本次生成参考）】", *lines]), reference
 
 
 # ----------------------------------------------------------------------
@@ -220,14 +240,14 @@ def _default_long_term():
 
 
 def _is_expired(ts: str | None, ttl_days: int) -> bool:
-    """判断时间戳是否已超过有效期。无法解析时按「未过期」处理（宁可多注入）。"""
+    """仅在能确认调整仍在有效期内时使用。"""
     if not ts:
-        return False
+        return True
     try:
         saved = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
         if saved.tzinfo is None:
             saved = saved.replace(tzinfo=timezone.utc)
-        age_days = (datetime.now(timezone.utc) - saved).days
-        return age_days > ttl_days
+        age = datetime.now(timezone.utc) - saved
+        return age < timedelta(0) or age > timedelta(days=ttl_days)
     except (ValueError, TypeError):
-        return False
+        return True

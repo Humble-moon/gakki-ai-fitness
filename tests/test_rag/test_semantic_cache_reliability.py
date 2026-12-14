@@ -43,7 +43,7 @@ def cache():
     return instance
 
 
-def make_entry(cache, profile, query, result, *, version=2, fingerprint=None, embedding=None):
+def make_entry(cache, profile, query, result, *, version=3, fingerprint=None, embedding=None):
     return json.dumps({
         "schema_version": version,
         "profile_fingerprint": fingerprint or cache._profile_fingerprint(profile),
@@ -55,7 +55,7 @@ def make_entry(cache, profile, query, result, *, version=2, fingerprint=None, em
 
 def test_key_contains_version_and_profile_fingerprint(cache):
     key = cache._make_key({"goal": "增肌"}, "q")
-    assert key.startswith("cache:fitness:v2:")
+    assert key.startswith("cache:fitness:v3:")
     assert key.count(":") == 4
     _, fingerprint, query_hash = key.rsplit(":", 2)
     assert len(fingerprint) == 16
@@ -67,7 +67,7 @@ def test_set_entry_contains_version_fingerprint_query_embedding_and_result(cache
     profile = {"goal": "增肌"}
     cache.set(profile, "q", {"answer": "safe"})
     entry = json.loads(cache.redis.get(cache._make_key(profile, "q")))
-    assert entry["schema_version"] == 2
+    assert entry["schema_version"] == 3
     assert entry["profile_fingerprint"] == cache._profile_fingerprint(profile)
     assert entry["query"] == "q"
     assert entry["embedding"] if "embedding" in entry else entry["_embedding"]
@@ -79,6 +79,13 @@ def test_semantic_lookup_never_crosses_profile(cache):
     wrong_key = cache._make_key(other, "q")
     cache.redis.conn.entries[wrong_key] = make_entry(cache, other, "q", {"answer": "wrong"})
     assert cache.get({"goal": "增肌"}, "similar") is None
+
+
+def test_pre_isolation_cache_namespace_is_ignored(cache):
+    profile = {"goal": "增肌"}
+    key = cache._make_key(profile, "q").replace("cache:fitness:v3:", "cache:fitness:v2:")
+    cache.redis.conn.entries[key] = make_entry(cache, profile, "q", {"answer": "old"}, version=2)
+    assert cache.get(profile, "q") is None
 
 
 def test_old_version_bad_json_and_invalid_result_are_ignored(cache):

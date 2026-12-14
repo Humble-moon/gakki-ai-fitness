@@ -151,7 +151,16 @@ def safe_cached_result(result: dict | None, expected_goal: str | None = None,
         validate_training_plan(result)
     except OutputValidationError:
         return None
-    return attach_nutrition(result, profile or {})
+    return attach_nutrition(_without_training_reference(result), profile or {})
+
+
+def _without_training_reference(result: dict) -> dict:
+    """Do not mutate the live plan or carry a previous request's reference."""
+    result = dict(result)
+    explain = result.get("explain")
+    if isinstance(explain, dict) and "training_reference" in explain:
+        result["explain"] = {k: v for k, v in explain.items() if k != "training_reference"}
+    return result
 
 
 def check_with_goal_issue(result: dict, check: dict, expected_goal: str) -> dict:
@@ -1151,7 +1160,7 @@ def summarize_plan_for_context(plan: dict) -> str:
 
 def persist_if_safe(cache, conversation, long_term, profile: dict, query: str,
                     result: dict, session_id: str | None = None,
-                    athlete_key: str | None = None) -> bool:
+                    athlete_key: str | None = None, *, use_shared_cache: bool = True) -> bool:
     """Persist only a fully safe terminal result.
 
     【两类闸门，不要混淆】
@@ -1201,8 +1210,8 @@ def persist_if_safe(cache, conversation, long_term, profile: dict, query: str,
             summary = summarize_plan_for_context(result)
             conversation.set_plan_state(session_id, summary)
             conversation.add_turn(session_id, "assistant", summary[:500])
-        else:
-            cache.set(profile, query, result)
+        elif use_shared_cache:
+            cache.set(profile, query, _without_training_reference(result))
 
     # 画像在交付闸门下写入，不受缓存闸门牵连。
     if delivery_ok:

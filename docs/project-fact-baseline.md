@@ -19,7 +19,7 @@ python scripts/verify_project_facts.py --json
 | 种子动作 338 条 | `data/seed_exercises.json` 的 JSON list 长度 | 已复核 | 2026-08-19 | 当前仓库包含 338 条种子动作记录 |
 | 种子食物 121 条 | `data/seed_foods.json` 的 `foods` 列表长度 | 已复核 | 2026-11-19 | 饮食功能食物库含 121 条记录，名字带生熟状态，逐条过 Atwater 一致性测试 |
 | 知识 Markdown 162 篇 | `data/knowledge/**/*.md` 文件数 | 已复核 | 2026-08-19 | 当前仓库包含 162 篇知识 Markdown |
-| 主 Golden 206 条 | `eval/golden_dataset/queries.json` 的 JSON list 长度 | 已复核 | 2026-08-19 | 主 Golden 数据集有 206 条记录 |
+| Golden Query 母集 206 条；动作检索消融各组实跑 170 条 | `eval/golden_dataset/queries.json`（36 条 `injury` 被过滤）；`eval/results.json::ablation.*.per_query` | 已复核 | 2026-09-03 结果 | A/B/D 各用同一组 170 条动作检索题，不包括依赖医学知识库的 36 条伤病查询 |
 | 知识子集 54 条 | `eval/golden_dataset/knowledge_queries.json` 的 JSON list 长度 | 已复核 | 2026-08-19 | 知识评测子集有 54 条记录 |
 | 条件上下文生成集 10 条 | `eval/e2e_results.json` 的 JSON list 长度 | 已复核 | 2026-08-19 | 条件上下文生成评测包含 10 条结果 |
 | RAGAS 子集 68 条 | `eval/ragas_results.json` 的 `num_queries` | 已复核 | 2026-08-19 | RAGAS 结果声明 68 条查询 |
@@ -45,7 +45,7 @@ python scripts/verify_project_facts.py --json
 | 语义缓存可选 pgvector ANN 扫描（`CACHE_SCAN_BACKEND=ann`，失败回退线性扫描） | `src/rag/semantic_cache.py`、`tests/test_rag/test_semantic_cache_ann.py` | 已实现+已测试+本机 PG 冒烟 |
 | 消融重跑修复：2026-08-30 重跑实际只执行了 A 组（B/C 缺失被报告渲染为 0.0）；2026-09-03 重跑 A/B/D 三组并合并保存（部分组重跑不覆盖历史分区） | `eval/run_eval.py`、`eval/results.json`、manifest `retrieval_ablation_rerun_2026-09-03` | 已修复+已登记 |
 
-**消融重跑结论（2026-09-03，170 条主评测集）**：MRR A-纯向量 0.4110 / B-AgenticRAG 0.4186 / D-混合RRF 0.3975，P@5/R@5/NDCG@5 三组持平。查询集偏关键词型，纯向量已近最优；混合融合无增益，增益集中在 Agentic 改写环节（+2%）。此结论与 2026-07-17 历史消融一致，作为诚实阴性结果保留。
+**消融历史结果（2026-09-03）**：206 条母集扣除 36 条依赖医学知识库的伤病查询，A/B/D 各实跑同一批 170 条。`A-VectorOnly` 纯向量检索、`B-AgenticRAG` 双路检索与自评/改写循环、`D-HybridRRF` 单轮双路 RRF 无自评/改写；MRR 依次为 0.4110 / 0.4186 / 0.3975。P@5、R@5、NDCG@5 持平。B 的 MRR 比 A 高约 1.9%（相对值），D 低于 A；这只描述该子集，不是全库、伤病安全或生产效果。结果 JSON 无 C 组，无 Planner/FactChecker 本轮结果；2026-07-17 的 A/B/C 使用不同样本和协议，单独保留，不能并表横比。
 
 ## 2026-09-22 执行脚手架（Harness）整理（可复核）
 
@@ -93,7 +93,7 @@ python scripts/verify_project_facts.py --json
 |---|---|---|
 | **急症词表**独立于伤病词表（心血管/神经/呼吸/体征四类），命中即注入**禁止任何训练建议**的约束，且与普通安全话术**互斥**（伤病允许康复建议、急症禁止训练指导，叠加会自相矛盾） | `src/core/qa_safety.py::EMERGENCY_KEYWORDS`、`tests/test_safety_emergency.py` | 已实现+已测试+**端到端实测** |
 | **Planner 安全闸门复用同一急症词表**（此前是第三张独立词表，同样缺急症词） | `src/agents/planner.py`、`tests/test_safety_emergency.py::TestPlannerSafetyGate` | 已实现+已测试（含"复用单一事实源"的接线断言） |
-| **动作库校验**：计划中的动作名必须在 338 库内；比较前做名称归一化（去括号说明 + 剥一层姿势前缀），归后仍在库外则仅**提示**不阻断 | `src/core/plan_finalization.py::collect_unknown_exercises`、`tests/test_plan_quality_gates.py` | 已实现+已测试 |
+| **动作名覆盖检查**：用 338 条种子动作对应的动作库作参照；去括号说明、必要时剥一层姿势前缀。仍未匹配则记入 `unknown_exercises` 与内部 `warnings`，不单独阻断交付；查不到动作库名单时跳过该覆盖检查 | `src/core/plan_finalization.py::collect_unknown_exercises`、`tests/test_plan_quality_gates.py` | 已实现+已测试 |
 | 规则引擎不再把训练日 `focus` 当伤病文本（此前 focus「胸肌与肩部」会让卧推被判与腰突冲突） | `src/hitl/review.py::_check_conflicts` | 已实现+已测试（含修复前会失败的反证） |
 | 同「伤病+动作」的冲突合并为一条，触发词并列展示（`触发词: 腰/椎/间盘`）；端到端 16 条 → 4 条 | 同上 | 已实现+已测试+端到端实测 |
 | **交付分流**：伤病冲突/语义匹配冲突 → 自动重写替换，替换后仍冲突则 `safety_blocked`；danger/低置信度 → `safety_blocked`；**warning 级建议 → 照常交付** | `src/hitl/review.py::check`、`src/core/plan_finalization.py::safety_blocked_payload`、`tests/test_safety_repair.py` | 已实现+已测试+端到端实测 |
@@ -104,7 +104,7 @@ python scripts/verify_project_facts.py --json
 
 旧的送审流程仍保留在 `COACH_REVIEW_MODE=manual` 下（工件创建 → 中断暂停 → resolve 恢复 → 解除记录），只用于开发期核对规则引擎有没有误报，不参与默认流程。
 
-**为什么库外动作不阻断（重要）**：实测中被点名的多是命名变体（`保加利亚分腿蹲（扶支撑）` → 库里是 `保加利亚分腿蹲`）与真实但本库未收录的动作（`帕洛夫推`），而 LLM 生成的计划本就用不全库内动作名。一律拦截等于 100% 的计划交付不出去。真幻觉（如 `慢离心哑铃地板卧推`，由两个真名拼接）仍会被识别并提示。
+**库外不等于不存在或不安全**：括号说明等命名差异可能在归一化时消除，也可能是真实动作尚未收录，或模型输出了错误名称。未匹配只反映库覆盖，不足以判断名称真伪；前端不展示这类内部提示，其他安全闸门照常执行。
 
 ### 性能与可运维性
 
@@ -139,6 +139,8 @@ python scripts/verify_project_facts.py --json
 **口径说明**：餐次热量比例（早 28%/午 37%/晚 30%/加 5%；3 餐 30/40/30）是设计常数，可解释面板如实标注，不伪称知识出处；蛋白按日总量均分，知识文档「每餐 30-40g」只作大体重参考带。饮食计划未上线真实用户验证，不声称业务成效；LLM 全挂时走 generation_failed，不做模板餐单降级（留待后续）。
 
 ## 未核验与历史结果
+
+**分开引用演示证据**：当前的[离线答辩回放](defense-demo.md)经过真实路由和 LangGraph，使用替身模型与临时合成数据；`scripts/run_e2e.py` 则使用替身编排器，只检查 SSE 协议。`eval/thesis_demo/` 是旧版正常交付、待审和检查点恢复记录，不说明当前默认流程会产生待审工件。三者不替代真实模型、浏览器或性能验证。
 
 **开发时间线（仓库不可独立复核，主动声明）**：本项目自 **2026-04** 起在本地开发，**2026-07-01 才初始化 Git 仓库**并开始产生提交历史。因此 `git log` 的最早提交（`4960e07`）晚于实际开工时间约三个月；且早期提交是在 07-01 上午批量落地的（最早三个提交相隔 3–4 分钟），不代表"当天才开始写第一行代码"。这一段属于开发者的一手陈述，**无法由仓库文件独立复核**，故按本文档标准不计入强事实，仅作背景说明——被问到时以此为准，不主张为可验证事实。
 

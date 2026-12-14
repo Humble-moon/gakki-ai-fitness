@@ -303,6 +303,7 @@ class QuestionRequest(BaseModel):
     # 训练年限，合法范围 0~100 年
     goal: TrainingGoal = "增肌"
     available_equipment: list[str] = ["哑铃"]
+    equipment_confirmed: bool = False
     days_per_week: int = Field(4, ge=1, le=7)
     # 每周训练天数，合法范围 1~7
     injuries: list[str] = []
@@ -436,6 +437,7 @@ class TrainingAdviceApplyRequest(BaseModel):
     # 待确认的建议工件 ID
     accepted_item_ids: list[str] = []
     # 用户勾选采纳的条目 ID；空列表表示全部不采纳
+    athlete_key: str | None = None  # 游客使用签发令牌；登录后以会话为准
 
 
 # ============================================================
@@ -1543,8 +1545,9 @@ async def apply_training_advice(req: TrainingAdviceApplyRequest,
     """
     POST /api/training-advice/apply - 确认采纳所选调整
 
-    请求体：TrainingAdviceApplyRequest（advice_id + 勾选的 item_id 列表）
-    返回：JSON {"advice_id", "status", "applied", "persisted", "note"}
+    请求体：TrainingAdviceApplyRequest（当前身份 + advice_id + 勾选的 item_id 列表）
+    返回：JSON {advice_id, status, applied, persisted, save_status, retryable, note}。
+    未保存时可以用原工件和勾选重试；没有有效勾选时不写入。
 
     说明：只接受该工件中确实存在的 item_id，防止伪造或过期 id 写入。
           确认后写入长期记忆，在下一次生成计划时注入上下文。
@@ -1557,14 +1560,16 @@ async def apply_training_advice(req: TrainingAdviceApplyRequest,
     """
     from src.core.training_advice import advice_store, resolve_advice
 
+    # 先解析当前身份；不能把工件 ID 当作所有权凭据。
+    owner_key = require_owner_key(principal, req.athlete_key)
     artifact = advice_store.get(req.advice_id)
-    if (artifact is not None and principal.is_authenticated
-            and artifact.athlete_key != user_owner_key(principal.user_id)):
+    if artifact is not None and artifact.athlete_key != owner_key:
         return JSONResponse(status_code=404, content={
             "error": {"code": "ADVICE_NOT_FOUND",
                       "message": "该调整建议不存在或已失效，请重新生成"}})
 
-    result = resolve_advice(req.advice_id, req.accepted_item_ids)
+    result = await run_in_threadpool(resolve_advice, req.advice_id, req.accepted_item_ids,
+                                     long_term=orch.long_term)
     if result is None:
         return JSONResponse(status_code=409, content={
             "error": {"code": "ADVICE_EXPIRED",

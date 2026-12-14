@@ -906,8 +906,7 @@ body {
 .plan-ex-notes.is-open:hover { color: var(--chalk-dim); }
 
 /* ── 计划卡片的「开始训练」入口 ──
-   次级操作：描边按钮，不与橙色主按钮抢注意力。它只在正式计划里出现，
-   草稿区不渲染——草稿还没过安全检查。 */
+   只在正式计划里出现，草稿区不渲染。 */
 .plan-day-actions { padding: 0 20px 16px; }
 .plan-start-btn {
   width: 100%;
@@ -917,21 +916,24 @@ body {
   gap: 8px;
   min-height: 42px;
   padding: 10px 16px;
-  /* 实心深橙＋白字（5.18:1，小字也过 AA）：开始训练是日卡的主行动，
-     原先描边浅底看着像次要按钮，行动感不够。 */
-  background: var(--accent-ink);
+  /* 与「生成计划」同一支主橙 --accent-strong（2026-12-14 用户要求两按钮同色）。
+     白字压这支橙只有 3.56，所以字号必须和 .btn-generate 一样留在大字档
+     （19px 粗体），不能单独调小——字号是这个配色成立的一部分。 */
+  background: var(--accent-strong);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  color: var(--on-accent);
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   cursor: pointer;
   transition: all 0.2s var(--ease-out);
 }
 .plan-start-btn:hover {
-  background: var(--accent-ink-strong);
+  /* 白字按钮 hover 压深，与 .btn-generate 同向（--forge-ember 白字 4.51）。 */
+  background: var(--forge-ember);
 }
 .plan-start-btn:active { transform: scale(0.985); }
 .plan-start-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -1566,16 +1568,18 @@ body {
      150px 时七个入口会变成 6+1，第二行孤零零一个标签。 */
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 4px;
-  padding: 5px;
-  background: var(--bg-panel);
-  border: 1px solid var(--steel);
+  padding: 4px;
+  /* 分段控件轨道：比页面底深一档的整条内凹槽＋一道内阴影，让导航读作
+     「一个控件」而不是一排散落的按钮。选中块从轨道里浮起（见 .tab-btn.active）。 */
+  background: rgba(var(--chalk-rgb),0.06);
+  border: 0;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
   border-radius: var(--radius-md);
   position: relative;
 }
 
-/* 导航：以前是 6 个裸文字 + 一条 2px 细下划线，默认色 --chalk-faint 在整片
-   暗底上几乎融掉，选中也只多一条线。改成胶囊容器 + 填充块：未选中的有 hover
-   底、选中的整块点亮，一眼能看出「这是一条导航、当前停在哪一格」。
+/* 导航：分段控件的格。未选中是轨道上的裸文字（hover 浮一层半透明白），
+   选中是整块白色浮起＋细阴影＋橙文字——一眼能看出「这是一条导航、当前停在哪一格」。
    移动端早就是填充块表达（见 RESPONSIVE 段），这里统一过来。 */
 .tab-btn {
   flex: 1;
@@ -1585,7 +1589,7 @@ body {
   gap: 8px;
   padding: 12px 14px;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-sm);
   color: var(--chalk-dim);
   font-family: var(--font-heading);
@@ -1593,7 +1597,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.3px;
   cursor: pointer;
-  transition: background 0.25s var(--ease-out), color 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
+  transition: background 0.25s var(--ease-out), color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
   text-transform: uppercase;
   position: relative;
   white-space: nowrap;
@@ -1608,15 +1612,18 @@ body {
 }
 
 .tab-btn:hover {
-  background: rgba(var(--chalk-rgb),0.05);
+  background: rgba(var(--elevated-rgb),0.55);
   color: var(--chalk);
 }
 .tab-btn:hover .tab-icon { opacity: 1; }
 
+/* 选中＝白色浮起块：细阴影＋一道发丝描边把它从内凹轨道里托出来；
+   文字用橙的文字支 --accent-ink（白底 5.18），品牌色落在导航上又不糊成实心橙块。 */
 .tab-btn.active {
-  background: var(--forge-amber-dim);
-  border-color: rgba(var(--accent-rgb),0.42);
-  color: var(--accent-ink-strong);
+  background: var(--bg-elevated);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12), 0 0 0 1px rgba(var(--border-rgb),0.55);
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 .tab-btn.active .tab-icon { opacity: 1; }
 
@@ -2068,73 +2075,6 @@ body {
   vertical-align: text-bottom;
 }
 
-/* ── Empty State ── */
-.empty-state {
-  text-align: center;
-  padding: 48px 20px 32px;
-  color: var(--chalk-dim);
-  animation: fadeSlideIn 0.5s var(--ease-out);
-}
-
-.empty-state .icon-ring {
-  width: 72px; height: 72px;
-  border: 2px solid var(--steel-light);
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  margin: 0 auto 20px;
-  font-size: 30px;
-  position: relative;
-  background: var(--bg-card);
-}
-.empty-state .icon-ring::before {
-  content: '';
-  position: absolute;
-  inset: -12px;
-  border: 1px solid var(--steel);
-  border-radius: 50%;
-  opacity: 0.3;
-  animation: ringPulse 3s ease-in-out infinite;
-}
-.empty-state .icon-ring::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border: 1px solid var(--steel-light);
-  border-radius: 50%;
-  opacity: 0.5;
-  animation: ringPulse 3s ease-in-out 0.5s infinite;
-}
-@keyframes ringPulse {
-  0%, 100% { transform: scale(1); opacity: 0.3; }
-  50%      { transform: scale(1.08); opacity: 0.6; }
-}
-
-.empty-state h2 {
-  font-family: var(--font-heading);
-  font-size: 18px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-  color: var(--chalk);
-}
-
-.empty-state p {
-  font-size: 13px;
-  max-width: 340px;
-  margin: 0 auto;
-  line-height: 1.7;
-  color: var(--chalk-dim);
-}
-
-/* ── Feature Cards Grid ── */
-.feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 0;
-  animation: fadeSlideIn 0.5s var(--ease-out) 0.15s both;
-}
-
 .feature-card {
   background: var(--bg-card);
   border: 1px solid var(--steel);
@@ -2150,44 +2090,6 @@ body {
   border-color: var(--steel-light);
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(0,0,0,0.08);
-}
-
-.feature-card .fc-icon {
-  font-size: 24px;
-  margin-bottom: 10px;
-  display: block;
-}
-
-.feature-card .fc-title {
-  font-family: var(--font-heading);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  color: var(--chalk);
-  margin-bottom: 4px;
-}
-
-.feature-card .fc-desc {
-  font-size: 12px;
-  color: var(--chalk-dim);
-  line-height: 1.5;
-}
-
-.feature-card .fc-accent {
-  position: absolute;
-  top: 8px; right: 14px;
-  /* 不写 width/height：字宽是比例字体决定的，"01" 比 "02"/"03" 窄，
-     框住 40px 会让 "02"/"03" 溢出到卡片右边缘、被 overflow: hidden
-     竖着切掉半个数字。让框随文字自适应，再用 top/right 留出边距。 */
-  /* 水印数字。0.06 是深色底上的值，白底上只剩 1.12:1 等于没有；
-     0.34 又太抢——数字会盖过卡片标题，看着像排版坏了。
-     0.18（约 1.42:1）才回到"质感而不是内容"的分寸。
-     装饰性文字不受 AA 约束，这个值纯粹为观感，不是为了达标。 */
-  opacity: 0.18;
-  font-size: 40px;
-  line-height: 1;
-  pointer-events: none;
 }
 
 /* ── Example Query Chips ── */
@@ -2227,36 +2129,6 @@ body {
   color: var(--cool-blue);
   background: var(--cool-blue-dim);
   transform: translateY(-1px);
-}
-
-/* ── System Status Bar ── */
-.sys-status {
-  display: flex;
-  gap: 16px;
-  padding-top: 24px;
-  margin-top: 28px;
-  border-top: 1px solid var(--steel);
-  animation: fadeSlideIn 0.5s var(--ease-out) 0.3s both;
-}
-
-.sys-stat-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--chalk-faint);
-  font-family: var(--font-mono);
-}
-
-.sys-stat-item .ss-val {
-  color: var(--chalk-dim);
-  font-weight: 600;
-}
-
-.sys-stat-item .ss-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--cool-blue);
 }
 
 /* ── Progress Bar ── */
@@ -2331,12 +2203,6 @@ body {
   50% { opacity: 0.5; }
 }
 
-/* ── Responsive features ── */
-@media (max-width: 900px) {
-  .feature-grid { grid-template-columns: repeat(2, 1fr); }
-  .sys-status { flex-wrap: wrap; gap: 10px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
@@ -2344,10 +2210,6 @@ body {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
-}
-
-@media (max-width: 480px) {
-  .feature-grid { grid-template-columns: 1fr; }
 }
 
 /* ── Results: Stats Bar ── */
@@ -3152,7 +3014,7 @@ body {
   }
   .login-brand .logo { font-size: 26px; }
   .login-brand-headline { font-size: 18px; margin-bottom: 8px; }
-  .login-brand-lead, .login-features { display: none; }
+  .login-features { display: none; }
   .login-brand-foot { display: none; }
   .login-form-pane { padding: 28px 22px 40px; align-items: flex-start; }
   .login-form { width: 100%; }
@@ -3335,12 +3197,14 @@ body {
 .saved-plans-empty[hidden] { display: none; }
 .saved-plans-empty-title { margin: 0 0 6px; color: var(--text-primary); font-size: 15px; }
 .saved-plans-empty-hint { margin: 0; color: var(--text-muted); font-size: 13px; }
-.link-btn {
-  padding: 0; background: none; border: none;
-  color: var(--accent); font-size: 12px; font-family: inherit;
-  cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+.btn-action, a:any-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 32px; padding: 4px 10px; background: var(--bg-elevated);
+  border: 1px solid var(--steel-light); border-radius: var(--radius-sm);
+  color: var(--accent-ink-strong); font: 600 12px/1.35 var(--font-body);
+  cursor: pointer; text-decoration: none;
 }
-.link-btn:hover { filter: brightness(0.92); }
+.btn-action:hover, a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accent-ink); }
 
 /* 动作图示：默认只给一个入口，点开才加载图片 */
 .plan-ex-demo { grid-column: 1 / -1; margin-top: 6px; }
@@ -3376,11 +3240,14 @@ body {
 .workspace { width: min(100%, 1120px); margin: 0 auto; padding: 32px clamp(20px, 4vw, 64px) 56px; }
 .workspace-header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
 .workspace-header h1 { color: var(--text-primary); font-family: var(--font-heading); font-size: clamp(26px, 3vw, 38px); letter-spacing: 0.3px; }
+/* 品牌微标签：英文小字距是正经排版手法（中文不收字距的规矩不适用于这支）。
+    specificity 要压过 .workspace-header p 的 margin-top，故带父选择器。 */
+.workspace-header .workspace-kicker { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-ink); margin: 0 0 6px; }
 .workspace-header p { color: var(--text-secondary); font-size: 13px; margin-top: 6px; }
 .feature-tabs { margin-bottom: 24px; }
 .feature-panel { min-width: 0; }
 .profile-toggle { display: none; }
-:where(button, input, select, textarea, [role="tab"]):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+:where(a:any-link, button, input, select, textarea, [role="tab"]):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 @media (max-width: 767px) {
   .app-shell { grid-template-columns: 1fr; }
   /* 窄屏是单列、整页滚，侧栏不该再自己固定高度与吸顶——
@@ -3388,7 +3255,7 @@ body {
   .sidebar { position: static; height: auto; overflow-y: visible; }
   .workspace { padding: 20px 16px 40px; }
   .workspace-header { align-items: start; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-  .feature-tabs { order: -1; overflow-x: auto; margin-bottom: 16px; }
+  .feature-tabs { order: -1; margin-bottom: 16px; }
   .profile-panel { padding: 16px; gap: 12px; }
   /* 窄屏下摘要卡恢复显示：这里表单是折叠的，它是唯一的概览与展开入口。 */
   .profile-summary {
@@ -3404,8 +3271,8 @@ body {
   /* 所有档案字段现在都在 #profile-editor 里，所以折叠只需要这一个开关——
      原先外面还散着三个 .field，得再靠 .sidebar > .field 单独收一遍，
      两套机制容易不同步（展开后只出来一半）。 */
-  .profile-editor { display: none; }
-  .profile-editor.is-open { display: flex; }
+  #profile-editor { display: none; }
+  #profile-editor.is-open { display: flex; }
   /* 「生成计划」是主行动，不跟「编辑资料」绑在一起——手机上想生成计划
      得先点开编辑资料才看得到按钮，等于把主入口藏起来。它在 .profile-fields
      外面，所以天然常驻，不需要额外规则。 */
@@ -3437,12 +3304,12 @@ body {
      两个标签完全在屏幕外，而且没有任何提示说右边还有内容——用户根本
      不知道它们存在。改成自动换行网格：入口全部直接可见，不再依赖
      "发现式滚动"。列宽 minmax(96px,1fr) 保证在 320px 窄机上也不会挤爆。 */
-  /* 换行成网格后，胶囊容器保持完整边框即可；选中态由 .tab-btn.active 的
-     填充块统一表达，桌面端和移动端同一套，不必各写一份。 */
+  /* 换行成网格后，分段控件轨道保持完整一条；选中态由 .tab-btn.active 的
+     白色浮起块统一表达，桌面端和移动端同一套，不必各写一份。 */
   .feature-tabs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-    gap: 6px;
+    gap: 4px;
     overflow: visible;
   }
   .tab-btn { min-height: 44px; padding: 8px 6px; font-size: 12px; letter-spacing: 0.5px; gap: 5px; }
@@ -3484,8 +3351,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .progress-step.active, .empty-state .icon-ring::before,
-  .empty-state .icon-ring::after, .chat-ai-bubble .cursor, .advice-bubble .cursor {
+  .progress-step.active, .chat-ai-bubble .cursor, .advice-bubble .cursor {
     animation: none !important;
   }
 }
@@ -4369,9 +4235,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     background: var(--bg-elevated); border: 1px solid var(--border);
     border-radius: var(--radius-md); color: var(--text-primary);
   }
-  .profile-toggle { min-height: 44px; padding: 6px 12px; font-size: 12px; white-space: nowrap; }
-  .profile-editor { display: none; }
-  .profile-editor.is-open { display: flex; }
+  .profile-toggle { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; font-size: 12px; white-space: nowrap; }
+  #profile-editor { display: none; }
+  #profile-editor.is-open { display: flex; }
   /* 19px 粗体＝WCAG 大字档：白字压亮橙 3.56 只有在这一档才合规（见令牌注释） */
   #btn-generate { min-height: 48px; padding: 10px 12px; font-size: 19px; }
   .account-block { margin-top: 0; }
@@ -4390,7 +4256,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   /* 页签 4 列两行：7 入口全可见、无孤儿行，比 3 列三行省约 50px 首屏高度 */
   .feature-tabs {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px; overflow: visible; margin-bottom: 12px;
+    gap: 4px; overflow: visible; margin-bottom: 12px;
   }
   .feature-tabs .tab-btn { min-height: 44px; padding: 6px 2px; font-size: 11.5px; letter-spacing: 0; gap: 4px; }
   .feature-tabs .tab-icon { width: 14px; height: 14px; }
@@ -4621,8 +4487,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* 空态图标环：移除无限脉冲（纯装饰），保留静态双环作视觉锚。
    信息性脉冲（流式 dot／进度 step／busy btn）保留——它们传达状态而非装饰。 */
-.empty-state .icon-ring::before,
-.empty-state .icon-ring::after { animation: none; }
+
 
 /* 记录页食物行删除键的裸图标样式已上提到基础 .log-entry-remove（训练日志同族），
    这里只保留移动端网格定位与尺寸收敛。 */
@@ -4637,6 +4502,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 .status-panel { color: var(--status-safe); }
 .error-panel { color: var(--danger); }
+#plan-error[data-state="cancelled"] { color: var(--text-secondary); }
 /* 生成等待的出口与刷新恢复的说明 */
 .plan-cancel-btn { flex: 0 0 auto; align-self: flex-start; margin: 0 0 10px; }
 .plan-restored-hint { margin: 0 0 12px; }
@@ -4791,8 +4657,47 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 [data-coach] { display: inline-block; min-width: 44px; min-height: 44px; }
-.coach-trio { min-height: 80px; }
-@media (max-width: 768px) { .coach-trio { min-height: 50px; } }
+.feature-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+.feature-tabs > .tab-btn { min-width: 0; min-height: 44px; padding: 5px 4px; font-size: 13px; line-height: 1.3; letter-spacing: 0; white-space: normal; }
+@media (min-width: 1200px) {
+  .feature-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+.plan-desk { padding: clamp(16px, 2.6vw, 32px); background: var(--bg-elevated); border: 1px solid var(--steel); border-radius: var(--radius-md); }
+.desk-head, .plan-conditions { display: flex; align-items: center; gap: 16px; }
+.desk-head h2, .analysis-title { color: var(--text-primary); font-size: clamp(22px, 2.8vw, 34px); line-height: 1.2; }
+#coach-trio { flex: none; width: 120px; min-height: 120px; }
+.coach-byline, .desk-signature, .plan-conditions p, .query-field-label small { color: var(--text-secondary); font-size: 13px; }
+.coach-byline { margin: 0 0 6px; }
+.desk-signature { display: block; margin-top: 6px; letter-spacing: .06em; }
+.plan-conditions { justify-content: space-between; margin: 12px 0; padding: 12px 0; border-block: 1px solid var(--steel); }
+.plan-conditions strong { font-size: 15px; }
+.plan-conditions p { margin: 4px 0 0; line-height: 1.5; }
+.plan-conditions button { flex: none; }
+.plan-desk .query-input { min-height: 60px; height: 64px; margin: 4px 0 10px; }
+.plan-desk .btn-generate { margin: 0; }
+.desk-examples summary { cursor: pointer; padding-top: 12px; font-size: 13px; color: var(--text-secondary); }
+.desk-examples .example-queries { margin-top: 6px; animation: none; }
+#profile-editor label[data-source]::after { content: attr(data-source); margin-left: 6px; color: var(--text-secondary); font-size: 11px; font-weight: 400; }
+.equipment-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.plan-conditions .btn-action, .equipment-actions .btn-action { color: var(--accent-ink); }
+@media (min-width: 769px) and (max-height: 800px) {
+  .feature-tabs { margin-bottom: 12px; }
+  .plan-desk { padding-block: 16px; }
+  .plan-conditions { margin-block: 8px; padding-block: 8px; }
+}
+@media (max-width: 768px) {
+  .sidebar.profile-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 12px; }
+  .profile-panel .logo-block { display: none; }
+  .login-brand-headline, .login-brand .brand-marquee { display: none; }
+  .profile-panel .profile-summary { padding: 0; background: transparent; border: 0; justify-content: start; gap: 8px; }
+  .profile-panel .profile-fields { grid-column: 1 / -1; grid-row: 2; }
+  .profile-panel .account-block { grid-column: 2; grid-row: 1; }
+  .profile-panel .profile-toggle { border: 1px solid var(--steel-light); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-secondary); }
+  .feature-tabs > .tab-btn { font-size: 12px; }
+  #coach-trio { width: 80px; min-height: 80px; }
+  .desk-head { gap: 12px; }
+}
+
 </style>
 </head>
 <body>
@@ -4834,9 +4739,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="logo-sub">AI FITNESS COACH</div>
     </div>
     <div class="login-brand-body">
-      <h2 class="login-brand-headline">能执行的训练计划，<br>而不是看起来对的计划</h2>
+      <h2 class="login-brand-headline">排好训练，记下每次进步</h2>
       <p class="login-brand-lead">
-        把伤病史、器械条件和每周能练的天数一起考虑进去，再排出你今天该练什么。
+        按你的器械和时间排计划，练到一半也能回来接着练。
       </p>
       <ul class="login-features">
         <li class="login-feature">按你的条件生成计划，随时可调</li>
@@ -4909,8 +4814,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="logo-sub">AI Fitness Coach</div>
     </div>
 
-    <div class="profile-summary" id="profile-summary" aria-live="polite">
-      <span id="profile-summary-text">训练档案</span>
+    <div class="profile-summary" id="profile-summary">
+      <strong>训练档案</strong>
       <button class="profile-toggle" type="button" aria-expanded="false" aria-controls="profile-editor" onclick="toggleProfileEditor(this)">编辑资料</button>
     </div>
 
@@ -4919,6 +4824,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
          彼此的东西。现在收进同一个分组，整段一个节奏。 -->
     <div class="profile-fields" id="profile-fields">
       <div id="profile-editor" class="field-group profile-editor">
+        <p class="field-hint" id="profile-source">示例默认值 · 请按实际情况修改</p>
         <div class="field">
           <label for="height">身高 Height (cm)</label>
           <!-- 与 weight 同理：身高 172.5cm 是真实填法，默认 step=1 会把小数
@@ -5021,6 +4927,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
             <div class="sel-menu" role="listbox" aria-multiselectable="true" hidden></div>
           </div>
           <p class="field-hint" id="equipment-hint"></p>
+          <div class="equipment-actions"><button class="btn-action" id="confirm-equipment" type="button" onclick="markEquipmentConfirmed()">确认当前清单</button><button class="btn-action" type="button" onclick="setSelectValue('equipment-tags', []); markEquipmentConfirmed()">我没有器械</button></div>
         </div>
 
         <div class="field">
@@ -5034,10 +4941,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         </div>
       </div>
     </div>
-
-    <button class="btn-generate" id="btn-generate" onclick="generatePlan()">
-      ▸ 生成计划
-    </button>
 
     <!-- 账号区：左下角固定入口，点击打开个人中心。
          头像 + 名字 + 一行状态，整块可点。登录/注册只在登录页，
@@ -5062,11 +4965,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   <main class="main workspace">
     <header class="workspace-header">
       <div>
-        <p class="eyebrow">PERSONAL TRAINING SYSTEM</p>
+        <p class="workspace-kicker" lang="en">Iron Mind · Coach Desk</p>
         <h1>训练工作台</h1>
-        <p>先确认你的训练档案，再选择今天需要的教练支持。</p>
+        <p>训练和饮食、计划与进展，都在这张工作台上。</p>
       </div>
-      <span class="session-badge">IRON MIND COACH</span>
     </header>
 
     <!-- 注册成功后的确认条。
@@ -5098,24 +5000,36 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     </div>
 
     <div class="tabs feature-tabs" role="tablist" aria-label="教练功能">
-      <button id="tab-plan" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-plan" tabindex="0" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>训练计划</button>
-      <button id="tab-saved" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-saved" tabindex="-1" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>我的计划</button>
-      <button id="tab-analysis" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-analysis" tabindex="-1" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>动作分析</button>
-      <button id="tab-qa" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-qa" tabindex="-1" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>知识问答</button>
-      <button id="tab-log" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-log" tabindex="-1" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>训练日志</button>
-      <button id="tab-progress" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>训练分析</button>
-      <button id="tab-diet" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-diet" tabindex="-1" type="button"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>饮食计划</button>
+      <button id="tab-plan" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-plan" tabindex="0" type="button">生成训练计划</button>
+      <button id="tab-saved" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-saved" tabindex="-1" type="button">已保存计划</button>
+      <button id="tab-analysis" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-analysis" tabindex="-1" type="button">动作怎么做</button>
+      <button id="tab-log" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-log" tabindex="-1" type="button">训练日志</button>
+      <button id="tab-progress" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1" type="button">训练进展</button>
+      <button id="tab-diet" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-diet" tabindex="-1" type="button">饮食计划</button>
+      <button id="tab-qa" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-qa" tabindex="-1" type="button">知识问答</button>
     </div>
 
     <!-- Plan Tab -->
     <section class="tab-content active feature-panel" id="panel-plan" role="tabpanel" aria-labelledby="tab-plan">
-      <div class="query-field">
-        <div class="query-field-head">
-          <label class="query-field-label" for="plan-query">计划补充说明</label>
-          <span class="query-field-hint">选填 · 写得越具体，计划越贴合</span>
+      <section class="plan-desk" aria-labelledby="plan-desk-title">
+        <header class="desk-head">
+          <div id="coach-trio" class="coach-trio" aria-hidden="true"><span data-coach="tie" data-coach-size="120" data-coach-m="80"></span></div>
+          <div><p class="coach-byline">阿铁 · 训练教练</p><h2 id="plan-desk-title">安排这周的训练</h2><small class="desk-signature" lang="en">Ready to Forge</small></div>
+        </header>
+        <div id="plan-conditions" class="plan-conditions">
+          <div><strong>本次条件</strong><p id="profile-summary-text" aria-live="polite"></p></div>
+          <button type="button" class="btn-action" aria-controls="profile-editor" onclick="editPlanConditions()">修改条件</button>
         </div>
-        <textarea class="query-input" id="plan-query" placeholder="如：帮我设计增肌计划，重点练胸和背，每次控制在 60 分钟内"></textarea>
-      </div>
+        <div class="query-field">
+          <label class="query-field-label" for="plan-query">补充说明 <small>选填</small></label>
+          <textarea class="query-input" id="plan-query" rows="2" maxlength="2000" placeholder="如：每次只有 30 分钟，想多练背部"></textarea>
+        </div>
+        <button class="btn-generate" id="btn-generate" type="button" onclick="generatePlan()">▸ 生成计划</button>
+        <details class="desk-examples"><summary>填写示例</summary><div class="example-queries">
+          <button type="button" class="eq-chip" onclick="document.getElementById('plan-query').value=this.textContent;document.getElementById('plan-query').focus()">每次 30 分钟，重点练胸和背</button>
+          <button type="button" class="eq-chip" onclick="document.getElementById('plan-query').value=this.textContent;document.getElementById('plan-query').focus()">周末可多练一天，平时只能短练</button>
+        </div></details>
+      </section>
       <section id="plan-output" class="plan-workspace" aria-live="polite" style="margin-top:20px">
         <div class="coach-feedback-row">
           <span data-coach="tie" data-coach-size="56" data-coach-m="44"></span>
@@ -5126,49 +5040,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         <div id="plan-advice" class="stream-panel"></div>
         <div id="plan-stream" class="stream-panel"></div>
         <div id="plan-result" class="result-panel">
-        <div class="welcome-area">
-          <div class="coach-trio" aria-label="教练团"><span data-coach="tie" data-coach-size="64" data-coach-m="40"></span><span data-coach="man" data-coach-size="64" data-coach-m="40"></span><span data-coach="zhi" data-coach-size="64" data-coach-m="40"></span></div>
-          <div class="empty-state">
-            <div class="icon-ring">&#9764;</div>
-            <h2>Ready to Forge</h2>
-            <p>AI 将分析你的身体数据，为你锻造专属训练计划<br>经过智能规划 → 动作检索 → 内容生成 → 安全检查四个环节</p>
-          </div>
-
-          <div class="feature-grid">
-            <div class="feature-card">
-              <span class="fc-icon">&#9881;</span>
-              <span class="fc-title">智能规划</span>
-              <span class="fc-desc">AI 理解你的目标，自动匹配合适的训练方案，拆解成每日可执行计划</span>
-              <span class="fc-accent">01</span>
-            </div>
-            <div class="feature-card">
-              <span class="fc-icon">&#8981;</span>
-              <span class="fc-title">精准匹配</span>
-              <span class="fc-desc">从动作库中智能检索最适合你的训练动作，考虑器械条件和训练水平</span>
-              <span class="fc-accent">02</span>
-            </div>
-            <div class="feature-card">
-              <span class="fc-icon">&#9888;</span>
-              <span class="fc-title">安全守护</span>
-              <span class="fc-desc">自动检测伤病风险，发现安全隐患会给出替代方案，确保训练安全</span>
-              <span class="fc-accent">03</span>
-            </div>
-          </div>
-
-          <div class="example-queries">
-            <span class="eq-label">试试这些</span>
-            <button type="button" class="eq-chip" onclick="document.getElementById('plan-query').value=this.textContent;generatePlan()">帮我设计增肌计划，重点练胸和背</button>
-            <button type="button" class="eq-chip" onclick="document.getElementById('plan-query').value=this.textContent;generatePlan()">新手减脂，只有哑铃，一周三练</button>
-            <button type="button" class="eq-chip" onclick="document.getElementById('plan-query').value=this.textContent;generatePlan()">下背有旧伤，想练腿怎么安排</button>
-          </div>
-
-          <div class="sys-status">
-            <div class="sys-stat-item"><span class="ss-dot"></span> 动作库 <span class="ss-val">338</span> 个标准动作</div>
-            <div class="sys-stat-item"><span class="ss-dot"></span> 知识库 <span class="ss-val">165</span> 篇专业文献</div>
-            <div class="sys-stat-item"><span class="ss-dot"></span> 智能安全检测</div>
-            <div class="sys-stat-item"><span class="ss-dot"></span> 支持多轮对话</div>
-          </div>
-        </div>
+          <div class="welcome-area"><p class="section-hint">生成后，在这里查看每天的动作、组数和休息时间。</p></div>
         </div>
       </section>
     </section>
@@ -5178,7 +5050,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="saved-plans-head">
         <div class="coach-title-row">
           <span data-coach="tie" data-coach-size="36" data-coach-m="32"></span>
-          <h3>我的计划</h3>
+          <h3>已保存计划</h3>
         </div>
         <p>生成过的计划都会自动收在这里，可以重命名或删掉。登录后跟账号走，换设备也能找回。</p>
       </div>
@@ -5186,7 +5058,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div id="saved-plans-list" class="saved-plans-list"></div>
       <div id="saved-plans-empty" class="saved-plans-empty" hidden>
         <p class="saved-plans-empty-title">还没有计划</p>
-        <p class="saved-plans-empty-hint">到「训练计划」生成一份，它会自动出现在这里。</p>
+        <p class="saved-plans-empty-hint">到「生成训练计划」做一份，它会自动出现在这里。</p>
       </div>
     </section>
 
@@ -5194,7 +5066,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <section class="tab-content feature-panel" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis">
       <div class="field" style="margin-bottom:14px">
         <label for="ex-name">动作名称 Exercise</label>
-        <input id="ex-name" type="text" value="哑铃卧推" style="width:100%">
+        <input id="ex-name" type="text" placeholder="如：哑铃卧推" style="width:100%">
       </div>
       <label class="query-field-label" for="ex-desc">动作感受描述</label>
       <textarea class="query-input" id="ex-desc" placeholder="描述你的训练感受，如：推的时候右边肩膀前侧有点疼，感觉发力不均匀..."></textarea>
@@ -5205,38 +5077,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       </div>
       <div id="analysis-output" style="margin-top:24px">
         <div class="welcome-area">
-          <div class="empty-state">
-            <div class="icon-ring">&#8981;</div>
-            <h2>Motion Inspector</h2>
-            <p>描述你的训练感受，AI 对比标准规范<br>帮你诊断动作问题，给出具体改进建议</p>
-          </div>
-
-          <div class="feature-grid">
-            <div class="feature-card">
-              <span class="fc-icon">&#128269;</span>
-              <span class="fc-title">动作对比</span>
-              <span class="fc-desc">找到标准动作规范，和你的描述逐一对比，定位偏差</span>
-              <span class="fc-accent">01</span>
-            </div>
-            <div class="feature-card">
-              <span class="fc-icon">&#9888;</span>
-              <span class="fc-title">风险识别</span>
-              <span class="fc-desc">自动识别疼痛不适信号，判断是否存在动作与伤病的冲突</span>
-              <span class="fc-accent">02</span>
-            </div>
-            <div class="feature-card">
-              <span class="fc-icon">&#9998;</span>
-              <span class="fc-title">改进建议</span>
-              <span class="fc-desc">给出具体可操作的纠正方案，告诉你哪里错了、怎么改</span>
-              <span class="fc-accent">03</span>
-            </div>
-          </div>
-
+          <h2 class="analysis-title">动作怎么做</h2><small class="desk-signature" lang="en">Motion Inspector</small>
+          <p class="section-hint">写下动作名称，以及哪一步最难控制，再点「分析动作」。</p>
           <div class="example-queries">
-            <span class="eq-label">试试这些</span>
-            <button type="button" class="eq-chip" onclick="document.getElementById('ex-name').value='杠铃深蹲';document.getElementById('ex-desc').value=this.dataset.desc;analyzeExercise()" data-desc="深蹲时膝盖内侧有点疼，起来的时候感觉不稳">深蹲膝盖内侧疼，起来不稳</button>
-            <button type="button" class="eq-chip" onclick="document.getElementById('ex-name').value='哑铃卧推';document.getElementById('ex-desc').value=this.dataset.desc;analyzeExercise()" data-desc="推的时候右边肩膀前侧有点疼，感觉发力不均匀">卧推时右肩前侧疼，发力不均</button>
-            <button type="button" class="eq-chip" onclick="document.getElementById('ex-name').value='硬拉';document.getElementById('ex-desc').value=this.dataset.desc;analyzeExercise()" data-desc="做硬拉的时候下背酸的厉害，不确定姿势对不对">硬拉下背酸，不确定姿势对不对</button>
+            <span class="eq-label">填写示例</span>
+            <button type="button" class="eq-chip" onclick="document.getElementById('ex-name').value='杠铃深蹲';document.getElementById('ex-desc').value=this.dataset.desc;document.getElementById('ex-desc').focus()" data-desc="深蹲时膝盖内侧有点疼，起来的时候感觉不稳">深蹲膝盖内侧疼，起来不稳</button>
+            <button type="button" class="eq-chip" onclick="document.getElementById('ex-name').value='哑铃卧推';document.getElementById('ex-desc').value=this.dataset.desc;document.getElementById('ex-desc').focus()" data-desc="推的时候右边肩膀前侧有点疼，感觉发力不均匀">卧推时右肩前侧疼，发力不均</button>
+            <button type="button" class="eq-chip" onclick="document.getElementById('ex-name').value='硬拉';document.getElementById('ex-desc').value=this.dataset.desc;document.getElementById('ex-desc').focus()" data-desc="做硬拉的时候下背酸的厉害，不确定姿势对不对">硬拉下背酸，不确定姿势对不对</button>
           </div>
         </div>
       </div>
@@ -5246,7 +5093,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <section class="tab-content feature-panel qa-workspace" id="panel-qa" role="tabpanel" aria-labelledby="tab-qa">
       <header class="qa-header" id="qa-header">
         <div class="qa-header-main">
-          <h2>知识问答</h2>
+          <p class="coach-byline">小知 · 动作与知识讲解</p><h2>知识问答</h2>
           <p class="qa-lead">训练、动作、恢复、营养都可以问。回答会标注依据，涉及伤病时会提醒你就医。</p>
         </div>
         <div class="qa-header-actions">
@@ -5287,9 +5134,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
             <p>描述你在做什么、哪里不舒服、想达到什么目标。先给结论，再说依据。</p>
           </div>
           <div class="qa-topic-list">
-            <button type="button" class="eq-chip" onclick="document.getElementById('qa-query').value=this.textContent;askQuestion()">硬拉时下背酸，今天该怎么调整？</button>
-            <button type="button" class="eq-chip" onclick="document.getElementById('qa-query').value=this.textContent;askQuestion()">减脂期训练前后怎么安排碳水？</button>
-            <button type="button" class="eq-chip" onclick="document.getElementById('qa-query').value=this.textContent;askQuestion()">深蹲膝盖不适，有哪些替代动作？</button>
+            <button type="button" class="eq-chip" onclick="document.getElementById('qa-query').value=this.textContent;document.getElementById('qa-query').focus()">硬拉时下背酸，今天该怎么调整？</button>
+            <button type="button" class="eq-chip" onclick="document.getElementById('qa-query').value=this.textContent;document.getElementById('qa-query').focus()">减脂期训练前后怎么安排碳水？</button>
+            <button type="button" class="eq-chip" onclick="document.getElementById('qa-query').value=this.textContent;document.getElementById('qa-query').focus()">深蹲膝盖不适，有哪些替代动作？</button>
           </div>
           <p class="qa-safety-note">问答用于训练参考，不能替代医生或康复师的诊断。</p>
         </div>
@@ -5417,7 +5264,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="feature-card" id="advice-panel">
         <div class="result-header">
           <h3>调整建议</h3>
-          <p class="section-hint">建议仅供参考，勾选确认后才会写入，并在下次生成计划时生效</p>
+          <p class="section-hint">建议仅供参考，勾选确认后才会写入，供下次生成时参考，不改变这份计划</p>
         </div>
         <button class="btn-generate" id="btn-generate-advice" type="button">▸ 生成调整建议</button>
         <div id="advice-summary" class="advice-summary"></div>
@@ -5454,6 +5301,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       </div>
 
       <div class="tab-content diet-subpanel active" id="panel-diet-generate" role="tabpanel" aria-labelledby="tab-diet-generate">
+        <p class="coach-byline">小满 · 饮食搭配</p>
         <div class="feature-card">
           <div class="result-header">
             <h3>生成饮食计划</h3>
@@ -5626,6 +5474,7 @@ function renderQaCoachContext() {
   const profile = getProfile();
   node.replaceChildren();
   const items = [
+    ['资料', profileEdits.size ? '含本次修改' : profileSaved.size ? '已保存档案' : '示例默认值'],
     ['目标', profile.goal || '未设置'],
     ['训练年限', `${profile.training_years ?? 0} 年`],
     ['场景', getTags('scene-tags').join(' / ') || '未设置'],
@@ -5644,24 +5493,34 @@ function updateProfileSummary() {
   const summary = document.getElementById("profile-summary-text");
   if (!summary) return;
   const profile = getProfile();
-  summary.textContent = `训练档案 · ${profile.height}cm / ${profile.weight}kg · ${profile.goal} · 每周${profile.days_per_week}练`;
+  const source = profileEdits.size ? '含本次修改' : (profileSaved.size ? '来自已保存档案' : '示例默认值');
+  const equipment = !equipmentConfirmed ? '器械未确认' : (profile.available_equipment.length ? `已确认 ${profile.available_equipment.length} 项器械` : '已确认无器械');
+  summary.textContent = `${source} · ${profile.goal} · 每周 ${profile.days_per_week} 天 · ${equipment} · ${profile.injuries.length ? '已填伤病情况' : '未填伤病情况'}`;
+  document.getElementById('profile-source').textContent = profileEdits.size ? '含本次修改 · 其余条件沿用原值' : (profileSaved.size ? '已回填保存的条件，未保存项仍用示例值' : '示例默认值 · 请按实际情况修改');
+  for (const id of Object.keys(profileDefaults)) {
+    const label = document.getElementById(id).closest('.field')?.querySelector('label');
+    if (label) label.dataset.source = profileEdits.has(id) ? '本次修改' : profileSaved.has(id) ? '已保存' : '示例';
+  }
   renderQaCoachContext();
 }
 
 function toggleProfileEditor(button) {
   const editor = document.getElementById(button.getAttribute("aria-controls"));
   const open = button.getAttribute("aria-expanded") === "true";
-  editor.hidden = open;
   editor.classList.toggle("is-open", !open);
   button.setAttribute("aria-expanded", String(!open));
   if (!open) editor.querySelector("input, select, textarea")?.focus();
 }
 
+function editPlanConditions() {
+  const toggle = document.querySelector('.profile-toggle');
+  if (matchMedia('(max-width: 768px)').matches && toggle.getAttribute('aria-expanded') === 'false') toggleProfileEditor(toggle);
+  else document.getElementById('height').focus();
+}
+
 function activateTab(tabId, { focus = false } = {}) {
   const tab = document.getElementById(tabId);
-  // 只在**这个页签自己所属的 tablist** 里切换，不能全文档扫描 role="tab"。
-  // 页面上不止一组页签（登录页那组也是），全文档扫描会让它们互相踩：
-  // 点一次登录页的页签，主界面的每个面板都被置成 hidden，登录进去就是一片空白。
+  // 仅切换当前层级的页签。
   const list = tab?.closest('[role="tablist"]');
   if (!tab || !list) return;
   const tabs = [...list.querySelectorAll('[role="tab"]')];
@@ -5677,16 +5536,15 @@ function activateTab(tabId, { focus = false } = {}) {
     }
   });
   if (focus) tab.focus();
-  // 切进「我的计划」时重新拉一次：列表可能在别处被改过（另存、删除、
-  // 或换设备登录后），进 tab 现拉比依赖初始化时那一份更不容易过期。
   if (tabId === 'tab-saved') loadSavedPlans();
+  else if (tabId === 'tab-log') loadLogHistory();
+  else if (tabId === 'tab-progress') { loadTrainingStats(); loadMemory(); loadBodyMeasurements(); }
+  else if (tabId === 'tab-diet') lazyLoadDietSubtab(document.querySelector('.diet-subtabs [aria-selected="true"]')?.id);
+  else if (tabId.startsWith('tab-diet-')) lazyLoadDietSubtab(tabId);
 }
 
 function switchTab(name) { activateTab(`tab-${name}`); }
 
-// 必须点名主界面那一组。用 querySelector('[role="tablist"]') 取"第一个"会拿到
-// 登录页那组（它在 DOM 里更靠前），主界面的页签就一个监听器都绑不上——
-// 表现是点任何页签都没反应。用字段名限定，避免依赖元素在文档里的先后。
 const tabList = document.querySelector(".feature-tabs[role='tablist']");
 tabList?.addEventListener("click", event => {
   const tab = event.target.closest('[role="tab"]');
@@ -5741,9 +5599,10 @@ function setRequestState(kind, state, message = '', controller = null) {
   const error = document.getElementById(config.error);
   const labels = { loading: '处理中…', error: '请求失败，可重试', cancelled: '已取消', idle: '' };
   const isLoading = state === 'loading';
+  if (kind === 'plan' && error) { error.dataset.state = state; error.setAttribute('role', state === 'cancelled' ? 'status' : 'alert'); }
   if (button) {
     if (!button.dataset.idleLabel) button.dataset.idleLabel = config.idle;
-    button.textContent = isLoading ? labels.loading : (state === 'error' || state === 'cancelled' ? labels[state] : button.dataset.idleLabel);
+    button.textContent = isLoading ? labels.loading : (kind === 'plan' ? button.dataset.idleLabel : (state === 'error' || state === 'cancelled' ? labels[state] : button.dataset.idleLabel));
     button.disabled = isLoading;
     button.setAttribute('aria-busy', String(isLoading));
   }
@@ -5832,12 +5691,13 @@ let equipmentConfirmed = false;
 function setEquipmentHint() {
   const hint = document.getElementById('equipment-hint');
   if (hint) hint.textContent = equipmentConfirmed
-    ? '已按你的勾选确认；提示按这份清单说缺件。'
-    : '按场景推的，未必是你有的；点开核对，提示按你确认的清单说。';
+    ? (getTags('equipment-tags').length ? '已确认，会按这份清单安排。' : '已确认没有器械，按徒手训练安排。')
+    : '按场景暂填，尚未确认。你可以直接生成，也可以先核对。';
 }
 
 function markEquipmentConfirmed() {
   equipmentConfirmed = true;
+  noteProfileEdit('equipment-tags');
   setEquipmentHint();
 }
 
@@ -6138,6 +5998,7 @@ function hideWelcomeBanner() {
 }
 
 function renderSession() {
+  syncProfileIdentity();
   const label = document.getElementById('account-label');
   const hint = document.getElementById('account-hint');
   const block = document.getElementById('account-block');
@@ -6499,17 +6360,18 @@ function showPlanSaveBarHidden() {
    落回结果区。只在空态还在时落位——用户可能已经点了生成；不切页签不滚动，
    安静恢复，附一行说明告诉用户这是旧计划、生成会替换它。 */
 async function restoreLatestPlanOnWelcome() {
+  const owner = profileIdentity();
   const area = document.getElementById('plan-result');
   if (!area || !area.querySelector('.welcome-area')) return;
   try {
     const resp = await fetch(`/api/plans?athlete_key=${encodeURIComponent(athleteKey)}&limit=1`);
     if (!resp.ok) return;
     const meta = ((await resp.json()).plans || [])[0];
-    if (!meta) return;
+    if (!meta || owner !== profileIdentity() || activeRequests.plan) return;
     const full = await fetch(`/api/plans/${meta.plan_id}?athlete_key=${encodeURIComponent(athleteKey)}`);
     if (!full.ok) return;
     const plan = await full.json();
-    if (!area.querySelector('.welcome-area')) return;
+    if (activeRequests.plan || owner !== profileIdentity() || !area.querySelector('.welcome-area')) return;
     area.replaceChildren();
     renderPlanResult(area, plan);
     showPlanSaveBarHidden();
@@ -6649,14 +6511,6 @@ function el(tag, cls, text) {
   return e;
 }
 
-// 自绘下拉。
-//
-// 为什么不用原生 <select>：它展开后的面板由操作系统渲染，CSS 完全够不着——
-// macOS 上就是一块带蓝底高亮的系统浮层，跟本页的浅色主题不是一套语言。
-// 要样式可控只能自绘。
-//
-// 值统一写回一个隐藏 input（id 与原 select 保持一致），因此 getProfile()、
-// getTags() 这些既有读取方一行都不用改，只是从「读控件」变成「读 input」。
 function initSelects() {
   const closeAll = except => {
     document.querySelectorAll('.sel.open').forEach(s => {
@@ -6691,8 +6545,6 @@ function initSelects() {
     const commit = () => {
       if (!target) return;
       target.value = chosen().map(o => o.dataset.val).join(',');
-      // 派发到隐藏 input：既有的 updateProfileSummary 监听挂在
-      // #profile-editor 内的 input 上，这样它照常被唤醒。
       target.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
@@ -6724,7 +6576,6 @@ function initSelects() {
       }
       syncLabel();
       commit();
-      if (sel.dataset.for === 'equipment-tags') markEquipmentConfirmed();
     }));
 
     // Esc 收起并把焦点还给按钮，键盘用户不会掉在空处
@@ -6743,13 +6594,7 @@ function initSelects() {
 }
 
 function getTags(id) {
-  const node = document.getElementById(id);
-  // 训练场景已改为多选下拉，值存在隐藏 input 里（逗号分隔）。
-  // 仍保留对旧 .tag.active 结构的读取，避免别处引用时静默拿到空数组。
-  if (node && node.tagName === 'INPUT') {
-    return node.value ? node.value.split(',').filter(Boolean) : [];
-  }
-  return [...document.querySelectorAll(`#${id} .tag.active`)].map(t => t.dataset.val);
+  return (document.getElementById(id)?.value || '').split(',').filter(Boolean);
 }
 
 function getProfile() {
@@ -6763,9 +6608,9 @@ function getProfile() {
   return {
     height: parseFloat(document.getElementById('height').value) || 180,
     weight: parseFloat(document.getElementById('weight').value) || 80,
-    age: parseInt(document.getElementById('age')?.value, 10) || 30,
+    age: parseInt(document.getElementById('age')?.value, 10) || null,
     sex: document.getElementById('sex')?.value || '不填',
-    training_years: parseFloat(document.getElementById('years').value) || 1,
+    training_years: Number(document.getElementById('years').value || 1),
     goal: document.getElementById('goal').value,
     available_equipment: equipment,
     equipment_confirmed: equipmentConfirmed,
@@ -6775,14 +6620,7 @@ function getProfile() {
   };
 }
 
-// ── 把长期记忆里的画像回填到左侧档案 ──
-/* 后端在计划安全交付时把整份画像写进 pref:profile（见 plan_finalization），
-   但前端此前只把它当「记忆」展示，刷新后表单仍停在硬编码默认值：用户填过的
-   伤病、习惯、目标全看不见，等于每次都要重填。伤病尤其重要——它决定危险
-   动作会不会被排除，丢了它就等于把安全边界一起丢了。 */
-
-// 独立于 initSelects 的那份闭包：这里只改界面状态和隐藏 input，
-// 不重复绑定事件。选项里没有该值时直接放弃，避免写进一个界面显示不出的值。
+// 同步选项、可见文字和请求值；不触发用户输入事件。
 function setSelectValue(targetId, value) {
   const sel = document.querySelector(`.sel[data-for="${targetId}"]`);
   const target = document.getElementById(targetId);
@@ -6801,68 +6639,70 @@ function setSelectValue(targetId, value) {
     valNode.classList.toggle('ph', !on.length);
   }
   target.value = on.map(o => o.dataset.val).join(',');
-  target.dispatchEvent(new Event('change', { bubbles: true }));
-  return true;
+  return true; // 回填不伪装成用户勾选。
 }
 
 function applyProfileToForm(profile) {
   if (!profile || typeof profile !== 'object') return false;
-  const setNum = (id, value) => {
-    const node = document.getElementById(id);
-    if (node && value != null && value !== '' && !Number.isNaN(Number(value))) {
-      node.value = value;
-    }
+  const apply = (id, value, writer) => {
+    if (value == null || profileEdits.has(id) || !writer(id, value)) return;
+    profileSaved.add(id);
   };
-  setNum('height', profile.height);
-  setNum('weight', profile.weight);
-  setNum('age', profile.age);
-  setNum('years', profile.training_years);
-  setNum('days', profile.days_per_week);
-  setSelectValue('sex', profile.sex);
-  setSelectValue('goal', profile.goal);
-
-  // 档案里只存器械清单，场景是靠器械反推的。取覆盖最多的一项；
-  // 一个都对不上就保持当前选择，别把用户选好的场景清掉。
-  const equipment = Array.isArray(profile.available_equipment)
-    ? profile.available_equipment : [];
-  if (equipment.length) {
-    let best = '';
-    let bestHit = 0;
-    Object.entries(SCENE_EQUIPMENT).forEach(([scene, list]) => {
-      const hit = equipment.filter(item => list.includes(item)).length;
-      if (hit > bestHit) { bestHit = hit; best = scene; }
-    });
-    if (best) setSelectValue('scene-tags', best);
+  const put = (id, value) => { document.getElementById(id).value = value; return true; };
+  for (const [id, key] of [['height','height'], ['weight','weight'], ['age','age'], ['years','training_years'], ['days','days_per_week']]) {
+    const v = profile[key];
+    if (id === 'age' && v === null) apply(id, '', put);
+    else if (v != null && v !== '' && Number.isFinite(Number(v))) apply(id, v, put);
   }
-
-  // 器械回填放在场景回填之后，覆盖其推断。
-  if (equipment.length) {
-    setSelectValue('equipment-tags', equipment);
+  apply('sex', profile.sex, setSelectValue);
+  apply('goal', profile.goal, setSelectValue);
+  // 没保存过场景就保留示例场景，不从器械数量猜出用户在哪训练。
+  if (Array.isArray(profile.available_equipment) && !profileEdits.has('equipment-tags')) {
+    apply('equipment-tags', profile.available_equipment, setSelectValue);
     equipmentConfirmed = !!profile.equipment_confirmed;
-    setEquipmentHint();
   }
-
-  const injuries = document.getElementById('injuries-input');
-  if (injuries && Array.isArray(profile.injuries) && profile.injuries.length) {
-    injuries.value = profile.injuries.join('、');
-  }
-  const habits = document.getElementById('habits-input');
-  if (habits && Array.isArray(profile.habits) && profile.habits.length) {
-    habits.value = profile.habits.join('、');
-  }
+  if (Array.isArray(profile.injuries)) apply('injuries-input', profile.injuries.join('、'), put);
+  if (Array.isArray(profile.habits)) apply('habits-input', profile.habits.join('、'), put);
+  setEquipmentHint();
   updateProfileSummary();
   return true;
 }
 
-/* 启动与切换身份时各读一次。读不到就保持默认值——档案是增强，不是使用前提。 */
+const profileEdits = new Set(), profileSaved = new Set();
+const profileDefaults = Object.fromEntries([...document.querySelectorAll('#profile-editor input')].map(n => [n.id, n.value]));
+let profileOwner = null, profileRead = 0;
+function profileIdentity() { return currentUser?.owner_key || athleteKey; }
+function noteProfileEdit(id) {
+  profileEdits.add(id);
+  updateProfileSummary();
+}
+function resetProfileForm() {
+  ++profileRead;
+  profileEdits.clear(); profileSaved.clear(); equipmentConfirmed = false;
+  for (const [id, value] of Object.entries(profileDefaults)) {
+    const n = document.getElementById(id);
+    if (n.type === 'hidden') setSelectValue(id, id.endsWith('-tags') ? value.split(',').filter(Boolean) : value);
+    else n.value = value;
+  }
+  document.getElementById('plan-query').value = '';
+  clearAllFieldErrors(); setEquipmentHint(); updateProfileSummary();
+}
+function syncProfileIdentity() {
+  const owner = profileIdentity();
+  if (profileOwner !== null && owner !== profileOwner) resetProfileForm();
+  profileOwner = owner;
+}
 async function loadSavedProfile() {
+  syncProfileIdentity();
+  const owner = profileOwner, read = ++profileRead;
   try {
     const resp = await fetch(`/api/memory?athlete_key=${encodeURIComponent(athleteKey)}`);
     if (!resp.ok) return;
     const data = await resp.json();
+    if (owner !== profileIdentity() || read !== profileRead) return;
     const entry = (data.preferences || []).find(p => p.key === 'profile');
-    if (entry && entry.value) applyProfileToForm(entry.value);
-  } catch (e) { /* 读不回不影响使用，保持默认值 */ }
+    if (entry) applyProfileToForm(entry.value);
+  } catch (e) { /* 没有回填时保留当前身份的表单。 */ }
 }
 
 // ═══════════════ 训练档案字段校验 ═══════════════
@@ -6941,6 +6781,7 @@ function validateProfileFields() {
     markFieldError(rule.id, message);
     if (!first) {
       first = message;
+      if (input.closest('#profile-editor') && !input.getClientRects().length) editPlanConditions();
       input.scrollIntoView({ behavior: 'smooth', block: 'center' });
       input.focus({ preventScroll: true });
     }
@@ -6958,18 +6799,13 @@ PROFILE_FIELD_RULES.forEach(rule => {
 buildEquipmentOptions();
 setEquipmentHint();
 initSelects();
-document.getElementById('scene-tags')?.addEventListener('change', () => {
-  if (!equipmentConfirmed) syncEquipmentFromScenes();
-});
-document.querySelectorAll('#profile-editor input, #profile-editor select').forEach(field => {
-  field.addEventListener('input', updateProfileSummary);
-  field.addEventListener('change', updateProfileSummary);
+document.getElementById('profile-editor').addEventListener('input', event => noteProfileEdit(event.target.id));
+document.getElementById('profile-editor').addEventListener('change', ({target}) => {
+  if (target.id === 'scene-tags' && !equipmentConfirmed) { syncEquipmentFromScenes(); profileEdits.add('equipment-tags'); }
+  if (target.id === 'equipment-tags') markEquipmentConfirmed();
+  else noteProfileEdit(target.id);
 });
 updateProfileSummary();
-
-// ── Tab switching ──
-// Compatibility wrapper retained for existing callers.
-function switchTab(name) { activateTab(`tab-${name}`); }
 
 // ═══════════════ SSE STREAMING ═══════════════
 const SSE_TERMINAL_EVENTS = new Set(['done', 'error', 'cancelled']);
@@ -7163,6 +6999,10 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
     },
     onTerminal: (event, data) => {
       if (event !== 'done') return;
+      if (mode === 'plan') {
+        document.getElementById('plan-stream')?.replaceChildren();
+        if (data?.delivery_status !== 'safe_delivered') document.getElementById('plan-advice')?.replaceChildren();
+      }
       const resultArea = mode === 'plan' ? document.getElementById('plan-result') : document.getElementById(outputId);
       // plan 模式这里曾经不清空，因为历史上没有东西需要清。现在
       // writer_done_raw 会先渲染草稿，不清就会与最终结果叠在一起。
@@ -7193,12 +7033,12 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
       // 后端不把这几种送人工审核（审核员补不齐缺失字段），也不会标成
       // safe_delivered，所以必须有自己的一支——否则下面那行会让整屏留白。
       if (mode === 'plan' && data?.delivery_status === 'generation_failed') {
-        coachReact('tie', 'concerned', 'blocked');
+        coachReact('tie', 'idle');
         renderGenerationFailed(resultArea, data?.failure, data?.warnings);
         resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
-      if (mode === 'plan' && data?.delivery_status !== 'safe_delivered') return;
+      if (mode === 'plan' && data?.delivery_status !== 'safe_delivered') throw new Error('未能确认这份计划可用');
       renderPlanResult(resultArea, data);
       coachReact('tie', 'celebrate', 'success', { holdMs: 3000 });
       if (mode === 'plan') {
@@ -7227,7 +7067,7 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
         resultArea.appendChild(saveBar);
         autoSavePlan(data).then(ok => {
           if (ok) {
-            const jump = el('button', 'link-btn', '已存入「我的计划」 · 去看看 →');
+            const jump = el('button', 'btn-action', '已存入「我的计划」 · 去看看 →');
             jump.type = 'button';
             jump.onclick = () => activateTab('tab-saved');
             saveHint.replaceChildren(jump);
@@ -7465,8 +7305,9 @@ function renderPlanExplanation(container, explain) {
   const retrieval = explain.retrieval || {};
   const habits = explain.habits?.habits || [];
   const safety = explain.safety || {};
+  const reference = explain.training_reference;
 
-  const hasAny = Object.keys(skill).length || Object.keys(retrieval).length
+  const hasAny = reference || Object.keys(skill).length || Object.keys(retrieval).length
     || habits.length || safety.resolved?.length || safety.active?.length;
   if (!hasAny) return;
 
@@ -7474,6 +7315,35 @@ function renderPlanExplanation(container, explain) {
   toggle.type = 'button';
   const panel = el('div', 'explain-panel');
   panel.hidden = true;
+
+  if (reference) {
+    const section = el('div', 'explain-section');
+    const addLine = text => section.appendChild(el('div', 'explain-line', text));
+    section.appendChild(el('h4', null, '本次参考'));
+    const history = reference.history;
+    if (reference.history_status === 'included' && history) {
+      addLine(`最近 ${history.weeks} 周的 ${history.sessions} 次训练 · 平均完成率 ${history.completion_pct}%`);
+    } else if (reference.history_status === 'empty') {
+      addLine('最近没有可参考的训练记录。');
+    } else if (reference.history_status === 'unavailable') {
+      addLine('本次没能读取训练记录。');
+    }
+    const adjustments = Array.isArray(reference.adjustments) ? reference.adjustments : [];
+    if (reference.adjustments_status === 'unavailable') {
+      addLine('本次没能读取已确认的调整。');
+    } else if (adjustments.length) {
+      addLine(`参考了 ${adjustments.length} 条你已确认的调整。`);
+      adjustments.forEach(item => {
+        const detail = Number.isFinite(item.target_weight_kg) ? ` · 目标 ${item.target_weight_kg} kg`
+          : Number.isInteger(item.sets_delta) ? ` · ${item.sets_delta} 组` : '';
+        addLine(`${item.label}${detail}`);
+      });
+    }
+    if (reference.history_status === 'included' || adjustments.length) {
+      addLine('这些信息供本次安排参考，不代表每条都已写进计划。');
+    }
+    panel.appendChild(section);
+  }
 
   // ── 规划依据 ──
   if (Object.keys(skill).length) {
@@ -8034,15 +7904,15 @@ async function generatePlan() {
     // 走状态图（v2）而非命令式编排：计划被安全门拦下时，只有状态图这一侧
     // 具备可恢复的中断点——审核解除后能接着跑完，服务重启也不丢。
     // 命令式那一侧创建的审核工件没有线程标识，等于把计划扣下就再也拿不回来。
-    await streamFrom('/api/v2/plan/stream', body, 'plan-output', 'plan', controller.signal, () => activeRequests.plan === controller);
+    await streamFrom('/api/v2/plan/stream', body, 'plan-output', 'plan', controller.signal, () => activeRequests.plan === controller && !controller.signal.aborted);
     setRequestState('plan', 'idle', '', controller);
   } catch(e) {
-    const aborted = e.name === 'AbortError';
-    const message = aborted
-      ? (timedOut ? '生成超过 120 秒已自动停止。档案与要求都还在，可以直接重试。' : '已取消生成。档案与要求都还在，随时可以再来一次。')
-      : `请求失败: ${e.message}`;
-    setRequestState('plan', aborted ? 'cancelled' : 'error', message, controller);
-    coachReact('tie', 'concerned', 'blocked');
+    if (activeRequests.plan !== controller) return;
+    for (const id of ['plan-result', 'plan-advice', 'plan-stream']) document.getElementById(id)?.replaceChildren();
+    const stopped = e.name === 'AbortError' && !timedOut;
+    const message = stopped ? '已停止等待。档案与要求都还在。' : timedOut ? '等待已超过 120 秒。档案与要求都还在，可以重试。' : '这次没能取得完整计划。请检查连接后重试，填写的内容仍保留。';
+    setRequestState('plan', stopped ? 'cancelled' : 'error', message, controller);
+    coachReact('tie', 'idle');
   } finally {
     window.clearTimeout(timeoutId);
     if (activeRequests.plan === controller) activeRequests.plan = null;
@@ -8050,7 +7920,6 @@ async function generatePlan() {
 }
 
 function cancelPlanGeneration() {
-  coachReact('tie', 'concerned', 'blocked');
   activeRequests.plan?.abort();
 }
 
@@ -9961,6 +9830,7 @@ async function confirmProfileDeleteAccount() {
     } catch (e) {}
     renderSession();
     showAuthGate();
+    loadSavedProfile();
     setGateStatus('账号已注销，数据已清除。', 'ok');
   } catch (e) {
     setProfileStatus(e.message || '注销失败');
@@ -10067,6 +9937,7 @@ async function loadDemoData() {
     showStatus('log-status', '演示数据切换失败，请稍后重试');
     return;
   }
+  loadSavedProfile();
   showStatus('log-status', '已切换到演示数据，正在刷新…');
   loadLogHistory();
   loadTrainingStats();
@@ -10970,11 +10841,15 @@ async function applyAdvice() {
     const resp = await fetch('/api/training-advice/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ advice_id: currentAdviceId, accepted_item_ids: checked }),
+      body: JSON.stringify({ advice_id: currentAdviceId, accepted_item_ids: checked, athlete_key: athleteKey }),
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error((data.error && data.error.message) || '应用失败');
-    showStatus('advice-status', data.note || '已应用。');
+    if (data.retryable || data.save_status === 'not_saved') {
+      showError('advice-error', data.note || '调整没有保存，请再试一次。');
+      return;
+    }
+    showStatus('advice-status', data.note || (data.persisted ? '已保存，可供下次生成时参考。' : '本次没有保存调整。'));
     const applyBtn = document.getElementById('btn-apply-advice');
     if (applyBtn) applyBtn.hidden = true;
   } catch (e) {
@@ -11014,7 +10889,6 @@ function fillFromLastPlan() {
 }
 
 // ── 初始化与 tab 钩子 ──
-let progressLoaded = false;
 
 // ═══════════════ 饮食计划 / 饮食记录 / 摄入统计 ═══════════════
 /* 全 JSON 链路：饮食是单轮约束选择任务，不走 SSE（consumeSse 计数契约
@@ -12381,18 +12255,7 @@ function initDietTab() {
     activateTab(tabs[next].id, { focus: true });
   });
 
-  // 按需加载：进饮食页签时拉当前子区的数据；切子区时拉对应子区。
-  // 图表只在可见时渲染（隐藏容器尺寸为 0，ECharts 画不出来）。
-  document.addEventListener('click', event => {
-    const btn = event.target.closest('#tab-diet, #tab-diet-saved, #tab-diet-log, #tab-diet-stats');
-    if (!btn) return;
-    if (btn.id === 'tab-diet') {
-      const active = subList?.querySelector('[role="tab"][aria-selected="true"]');
-      lazyLoadDietSubtab(active?.id);
-    } else {
-      lazyLoadDietSubtab(btn.id);
-    }
-  });
+
 }
 
 if (document.readyState === 'loading') {
@@ -12488,19 +12351,6 @@ function initTrainingTabs() {
     });
   });
 }
-
-// 切到新 tab 时按需加载数据（图表只在可见时才渲染，否则尺寸算不对）
-document.addEventListener('click', event => {
-  const btn = event.target.closest('#tab-log, #tab-progress');
-  if (!btn) return;
-  if (btn.id === 'tab-log') loadLogHistory();
-  if (btn.id === 'tab-progress') {
-    if (!progressLoaded) progressLoaded = true;
-    loadTrainingStats();
-    loadMemory();
-    loadBodyMeasurements();
-  }
-});
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initTrainingTabs);

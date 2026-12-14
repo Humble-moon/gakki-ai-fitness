@@ -62,7 +62,7 @@ def _build(ann):
 def _put_entry(cache, profile, query, result, embedding):
     key = cache._make_key(profile, query)
     cache.redis.set(key, json.dumps({
-        "schema_version": 2,
+        "schema_version": 3,
         "profile_fingerprint": cache._profile_fingerprint(profile),
         "query": query,
         "embedding": embedding,

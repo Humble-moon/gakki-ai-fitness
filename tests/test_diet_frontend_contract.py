@@ -40,9 +40,10 @@ class TestGlobalGuards:
         assert starts[-1].group(1) == "generatePlan"
 
     def test_top_level_feature_tabs_are_seven(self):
-        tablist = HTML[HTML.index('class="tabs feature-tabs"'):HTML.index("</div>", HTML.index('class="tabs feature-tabs"'))]
-        assert tablist.count('role="tab"') == 7
-        assert 'id="tab-diet"' in tablist
+        from lxml import html
+        tabs = html.fromstring(HTML).xpath('//*[@role="tablist" and contains(@class,"feature-tabs")]//*[@role="tab"]/@id')
+        assert len(tabs) == len(set(tabs)) == 7
+        assert 'tab-diet' in tabs
 
     def test_profile_field_rules_have_no_diet_fields(self):
         start = HTML.index("const PROFILE_FIELD_RULES = [")
@@ -345,8 +346,7 @@ class TestVisualUpgradeStep3:
         assert ':focus' in css and 'box-shadow: 0 0 0 3px var(--forge-amber-dim)' in css
 
     def test_decorative_empty_state_pulse_removed(self):
-        assert ('.empty-state .icon-ring::before,\n'
-                '.empty-state .icon-ring::after { animation: none; }') in HTML
+        assert 'animation: ringPulse' not in HTML
 
     def test_mobile_food_row_remove_stays_on_first_row(self):
         assert '.diet-log-food-row .log-entry-remove { grid-column: 3; grid-row: 1; }' in HTML

@@ -60,7 +60,7 @@ def _emit(event: str, data) -> None:
 def ingest_node(deps, state: dict) -> dict:
     """Validate the goal, default the query, and hydrate conversation context."""
     from src.core.goal_contract import validate_requested_goal
-    from src.core.training_history import build_training_context
+    from src.core.training_history import build_training_inputs, can_use_shared_plan_cache
 
     profile = state.get("profile") or {}
     session_id = state.get("session_id")
@@ -87,18 +87,15 @@ def ingest_node(deps, state: dict) -> dict:
         conv_context = deps.conversation.build_context_for_prompt(session_id, query or "")
         plan_context = deps.conversation.get_plan_state(session_id) or ""
 
-    # 训练历史与手写编排器共用 build_training_context()，两后端因此不会漂移
-    training_context = build_training_context(state.get("athlete_key"))
-
-    # 跨会话画像记忆。此前这一侧只写不读（persist_if_safe 会写，却没人读回来），
-    # 于是状态图缺少命令式那一侧的"这个用户之前来过"上下文。
-    # 身份键与写入侧共用 long_term_user_key()，否则读了也读不到自己写的那份。
+    athlete_key = state.get("athlete_key")
+    training_context, training_reference = ("", {})
     long_term_context = ""
-    try:
-        long_term_key = long_term_user_key(profile, state.get("athlete_key"))
-        long_term_context = deps.long_term.build_context_for_prompt(long_term_key) or ""
-    except Exception as exc:  # noqa: BLE001 - 记忆是增强，读不到不该阻断生成
-        logger.debug("[graph.ingest] 长期记忆读取跳过：%s", exc)
+    if athlete_key and not emergency_signals:
+        training_context, training_reference = build_training_inputs(athlete_key, long_term=deps.long_term)
+        try:
+            long_term_context = deps.long_term.build_context_for_prompt(long_term_user_key(profile, athlete_key)) or ""
+        except Exception as exc:  # 画像读取是增强项
+            logger.debug("[graph.ingest] 长期记忆读取跳过：%s", type(exc).__name__)
 
     return {
         "query": query,
@@ -106,6 +103,9 @@ def ingest_node(deps, state: dict) -> dict:
         "conv_context": conv_context,
         "plan_context": plan_context,
         "training_context": training_context,
+        "training_reference": training_reference,
+        "use_shared_cache": can_use_shared_plan_cache(
+            training_context, training_reference, long_term_context),
         "long_term_context": long_term_context,
         "emergency_signals": emergency_signals,
         "rewrite_count": 0,
@@ -117,7 +117,7 @@ def ingest_node(deps, state: dict) -> dict:
 
 def check_cache_node(deps, state: dict) -> dict:
     """Return a safe cached plan when there is no active session."""
-    if state.get("session_id"):
+    if state.get("session_id") or state.get("emergency_signals") or not state.get("use_shared_cache", True):
         return {"cache_hit": None}
     cached = deps.cache.get(state.get("profile"), state.get("query"))
     return {"cache_hit": safe_cached_result(cached, expected_goal=state.get("expected_goal"),
@@ -311,7 +311,7 @@ def finalize_node(deps, state: dict) -> dict:
     # 与手写编排器共用同一个构建函数，两后端的解释块因此不会漂移
     result["explain"] = build_explanation(
         state.get("plan") or {}, state.get("retrieved") or {}, result,
-        profile=state.get("profile") or {})
+        profile=state.get("profile") or {}, training_reference=state.get("training_reference"))
     return {"result": result}
 
 
@@ -419,7 +419,8 @@ def deliver_node(deps, state: dict) -> dict:
         # 只有状态图这一侧（也就是前端实际走的那条）的记忆是死的。
         persist_if_safe(deps.cache, deps.conversation, deps.long_term,
                         profile, query, result, session_id,
-                        athlete_key=state.get("athlete_key"))
+                        athlete_key=state.get("athlete_key"),
+                        use_shared_cache=state.get("use_shared_cache", True))
         final = dict(result)
         final["delivery_status"] = "safe_delivered"
         return {"final_payload": final}

@@ -25,7 +25,8 @@ MAX_MUSCLES_SHOWN = 8
 
 
 def build_explanation(plan_meta: dict, retrieved: dict, result: dict,
-                      profile: dict | None = None) -> dict:
+                      profile: dict | None = None, *,
+                      training_reference: dict | None = None) -> dict:
     """构建计划解释块。
 
     输入：
@@ -42,12 +43,15 @@ def build_explanation(plan_meta: dict, retrieved: dict, result: dict,
     为什么读 result 而不是重算 issues：finalize_result 已经算过 active/resolved
     的差集，重算会有两处口径，早晚对不上。
     """
-    return {
+    explanation = {
         "skill": _explain_skill(plan_meta),
         "retrieval": _explain_retrieval(retrieved),
         "habits": _explain_habits(profile),
         "safety": _explain_safety(result),
     }
+    if training_reference and result.get("_delivery_allowed") is True and not result.get("requires_review"):
+        explanation["training_reference"] = training_reference
+    return explanation
 
 
 def _explain_habits(profile: dict | None) -> dict:

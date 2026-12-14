@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
+from threading import Lock
 
 from src.core.training_analytics import compute_stats, rule_engine
 
@@ -52,6 +54,7 @@ class InMemoryAdviceStore:
 
     def __init__(self):
         self._items: dict[str, AdviceArtifact] = {}
+        self._resolve_lock = Lock()
 
     def create(self, athlete_key: str, items: list[dict], summary: str) -> AdviceArtifact:
         artifact = AdviceArtifact(
@@ -68,29 +71,23 @@ class InMemoryAdviceStore:
     def get(self, advice_id: str) -> AdviceArtifact | None:
         return self._items.get(advice_id)
 
-    def resolve(self, advice_id: str, accepted_item_ids: list[str]) -> AdviceArtifact | None:
-        """按用户勾选的条目 id 结算，返回更新后的工件；不存在时返回 None。
+    def resolve(self, advice_id: str, accepted_item_ids: list[str],
+                persist: Callable[[str, list[dict]], bool]) -> AdviceArtifact | None:
+        """Only settle an accepted selection after storage acknowledges the write."""
+        with self._resolve_lock:
+            artifact = self._items.get(advice_id)
+            if artifact is None or artifact.status != STATUS_PENDING:
+                return artifact
 
-        只接受确实存在于该工件中的 item_id——防止前端传来伪造或过期的 id
-        把不相干的调整写进长期记忆。
-        """
-        artifact = self._items.get(advice_id)
-        if artifact is None:
-            return None
+            accepted = set(accepted_item_ids or [])
+            kept = [item for item in artifact.items if item.get("item_id") in accepted]
+            if kept and not persist(artifact.athlete_key, kept):
+                return artifact
 
-        accepted = set(accepted_item_ids or [])
-        kept = [item for item in artifact.items if item.get("item_id") in accepted]
-
-        updated = AdviceArtifact(
-            advice_id=artifact.advice_id,
-            athlete_key=artifact.athlete_key,
-            status=STATUS_APPLIED if kept else STATUS_DISMISSED,
-            summary=artifact.summary,
-            items=kept,
-            created_at=artifact.created_at,
-        )
-        self._items[advice_id] = updated
-        return updated
+            updated = replace(artifact, status=STATUS_APPLIED if kept else STATUS_DISMISSED,
+                              items=kept)
+            self._items[advice_id] = updated
+            return updated
 
     def clear(self) -> None:
         """清空暂存（测试用）。"""
@@ -253,21 +250,30 @@ def resolve_advice(advice_id: str, accepted_item_ids: list[str], *,
     from src.core.training_history import save_adjustments
 
     store = store if store is not None else advice_store
-    artifact = store.resolve(advice_id, accepted_item_ids)
+    artifact = store.resolve(advice_id, accepted_item_ids,
+                             lambda key, items: save_adjustments(key, items, long_term=long_term))
     if artifact is None:
         return None
 
-    saved = False
-    if artifact.items:
-        saved = save_adjustments(artifact.athlete_key, artifact.items, long_term=long_term)
-
+    saved = artifact.status == STATUS_APPLIED
+    retryable = artifact.status == STATUS_PENDING
+    if saved:
+        save_status = "saved"
+        note = "所选调整已保存，后续生成可参考；不会更改当前计划。"
+    elif retryable:
+        save_status = "not_saved"
+        note = "这次没能保存调整，请重试。"
+    else:
+        save_status = "not_selected"
+        note = "没有选择调整，未写入记录。"
     return {
         "advice_id": artifact.advice_id,
         "status": artifact.status,
-        "applied": artifact.items,
+        "save_status": save_status,
+        "retryable": retryable,
+        "applied": artifact.items if saved else [],
         "persisted": saved,
-        "note": "以上调整已记录，将在下一次生成计划时作为输入生效；"
-                "若与伤病冲突，仍会被安全检查拦下。",
+        "note": note,
     }
 
 

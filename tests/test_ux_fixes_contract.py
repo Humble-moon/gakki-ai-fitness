@@ -35,8 +35,8 @@ class TestPlanWaitExit:
         fn = _fn_body("generatePlan")
         assert "}, 120000);" in fn
         assert "timedOut = true; controller.abort();" in fn
-        assert "生成超过 120 秒已自动停止" in fn
-        assert "已取消生成。档案与要求都还在" in fn
+        assert "等待已超过 120 秒" in fn
+        assert "已停止等待。档案与要求都还在" in fn
         assert "window.clearTimeout(timeoutId);" in fn
 
 
@@ -125,19 +125,23 @@ class TestMinorObservations:
         fn = _fn_body("buildWorkoutSetRow")
         assert "组重量（公斤）" in fn and "组次数" in fn
 
-    def test_start_button_solid_ink_white(self):
+    def test_start_button_shares_generate_orange(self):
+        # 2026-12-14 用户要求「生成计划」与「开始训练」同色：统一 --accent-strong。
+        # 白字压这支橙只有 3.56，19px 粗体大字档是该配色成立的条件，一并锁住。
         block = HTML[HTML.index(".plan-start-btn {"):HTML.index(".plan-start-btn:hover")]
-        assert "background: var(--accent-ink);" in block
-        assert "color: #fff;" in block
+        assert "background: var(--accent-strong);" in block
+        assert "color: var(--on-accent);" in block
+        assert "font-size: 19px;" in block
+        assert "font-weight: 700;" in block
 
     def test_decorative_marks_hidden_from_readers(self):
         assert '<div class="ec-mark">' not in HTML
         assert "markNode.setAttribute('aria-hidden', 'true');" in _fn_body("composedEmpty")
 
     def test_heading_level_and_plain_labels(self):
-        assert "<h2>Ready to Forge</h2>" in HTML
-        assert "<h2>Motion Inspector</h2>" in HTML
-        assert ".empty-state h2 {" in HTML
+        assert '<small class="desk-signature" lang="en">Ready to Forge</small>' in HTML
+        assert '<small class="desk-signature" lang="en">Motion Inspector</small>' in HTML
+        assert '<h2 id="plan-desk-title">' in HTML
         assert "${exercises.length} 个动作" in HTML
         assert "} EX`" not in HTML
         assert "完成训练」会自动记录到这里" in HTML
@@ -157,5 +161,4 @@ class TestMinorObservations:
         assert "'instant' : 'smooth'" in fn
 
     def test_smallest_fonts_raised(self):
-        fc = HTML[HTML.index(".feature-card .fc-desc {"):HTML.index(".feature-card .fc-accent")]
-        assert "font-size: 12px;" in fc
+        assert re.search(r"\.coach-byline, \.desk-signature,[^{]+\{[^}]*font-size: 13px;", HTML)

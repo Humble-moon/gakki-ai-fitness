@@ -11,11 +11,11 @@ from tests.test_graph.test_graph_flows import (
 )
 
 
-def run_events(runtime, profile=None, query="测试"):
+def run_events(runtime, profile=None, query="测试", athlete_key=None):
     profile = profile or make_profile()
     thread_id = runtime.new_thread_id()
     config = runtime.config_for(thread_id)
-    inputs = build_inputs(profile, query=query, thread_id=thread_id)
+    inputs = build_inputs(profile, query=query, thread_id=thread_id, athlete_key=athlete_key)
     return list(graph_stream_events(runtime, inputs, config))
 
 
@@ -156,7 +156,7 @@ def test_advice_event_reaches_the_stream():
 def test_advice_prompt_carries_cross_session_memory():
     """开场白提示词要带上跨会话记忆，否则"这个用户之前来过"就无从谈起。"""
     runtime, captured = _runtime_with_advice(memory="伤病史：['膝盖偶尔疼']")
-    run_events(runtime)
+    run_events(runtime, athlete_key="athlete-42")
     content = captured["messages"][0][0]["content"]
     assert "膝盖偶尔疼" in content, "记忆没有进提示词"
     assert "[这个用户之前来过" in content
@@ -168,15 +168,12 @@ def test_ingest_reads_long_term_with_the_same_key_it_writes():
     身份键算错的表现很隐蔽：写入成功、读取也"成功"，只是读到的是另一个人
     （或另一份空数据）——用户看到的就是"它又忘了"。
     """
-    from src.core.plan_finalization import long_term_user_key
-
     runtime, _ = _runtime_with_advice()
-    run_events(runtime)
+    run_events(runtime, athlete_key="athlete-42")
     lt = runtime.deps.long_term
 
-    assert lt.read_keys, "ingest 应当读取长期记忆"
-    expected = long_term_user_key(make_profile().model_dump(), None)
-    assert lt.read_keys[0] == expected, "读侧身份键与 long_term_user_key 不一致"
+    assert lt.read_keys == ["athlete-42"]
+    assert {key for key, _ in lt.written} == {"athlete-42"}
 
 
 def test_writer_done_raw_carries_the_full_draft():

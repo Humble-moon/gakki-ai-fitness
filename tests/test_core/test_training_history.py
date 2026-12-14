@@ -47,6 +47,7 @@ class FakeLongTerm:
             "v": value,
             "ts": datetime.now(timezone.utc).isoformat(),
         })
+        return True
 
 
 def _log(date_str, name, weight, reps=8, rpe=7.0, completed=True):
@@ -66,7 +67,34 @@ def test_returns_empty_string_without_athlete_key():
 
 
 def test_returns_empty_string_when_no_logs():
-    assert build_training_context("k", store=FakeStore([])) == ""
+    assert build_training_context("k", store=FakeStore([]), long_term=FakeLongTerm()) == ""
+
+
+def test_expired_adjustment_is_not_read_through_general_prompt_memory(monkeypatch):
+    from fnmatch import fnmatch
+
+    from src.memory.long_term import LongTermMemory
+
+    memory = LongTermMemory()
+    redis = FakeRedis()
+    redis.conn = redis
+    monkeypatch.setattr(memory, "redis", redis)
+    key = "memory:user:k:pref:training_adjustments"
+    redis.data[key] = json.dumps({
+        "v": [{"exercise_name": "卧推", "type": "progress", "suggested": {"weight": 95}}],
+        "ts": (datetime.now(timezone.utc) - timedelta(days=42, hours=1)).isoformat(),
+    })
+    redis.data["memory:user:k:pref:goal"] = json.dumps({"v": "增肌"})
+    redis.scan_iter = lambda match, count: (k for k in redis.data if fnmatch(k, match))
+    reads = []
+    get = redis.get
+    redis.get = lambda key: reads.append(key) or get(key)
+
+    assert "增肌" in memory.build_context_for_prompt("k")
+    assert key not in reads  # 通用画像不读这条；专用路径读取一次并判断有效期。
+    assert reads.count("memory:user:k:pref:goal") == 1
+    assert load_adjustments("k", long_term=memory) == []
+    assert reads.count(key) == 1
 
 
 def test_returns_empty_string_when_store_disabled():
@@ -103,6 +131,20 @@ def test_reports_decline_when_weight_flat_but_reps_drop():
     ctx = build_training_context("k", store=FakeStore(logs), long_term=FakeLongTerm())
     assert "下滑" in ctx
     assert "维持在" not in ctx
+
+
+def test_history_unavailable_does_not_hide_saved_adjustments():
+    from src.core.training_history import build_training_inputs
+
+    memory = FakeLongTerm()
+    save_adjustments("k", [{"exercise_name": "卧推", "type": "volume_cut",
+                            "suggested": {"sets_delta": -1}}], long_term=memory)
+    store = FakeStore(raises=True)
+    text, ref = build_training_inputs("k", store=store, long_term=memory)
+    assert "组数调整 -1 组" in text
+    assert ref == {"history_status": "unavailable", "adjustments_status": "included",
+                   "adjustments": [{"type": "volume_cut", "label": "减量", "sets_delta": -1}]}
+    assert store.calls == [("k", 8)]
 
 
 def test_reports_flat_when_only_one_weighted_session():

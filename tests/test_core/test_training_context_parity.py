@@ -31,27 +31,34 @@ STUB_CONTEXT = "【训练执行情况（最近 8 周）】\n共 12 次训练，�
 # ----------------------------------------------------------------------
 
 def test_both_backends_inject_identical_context(monkeypatch):
-    """手写编排与 LangGraph 注入的训练上下文必须逐字符相同。"""
-    monkeypatch.setattr("src.core.training_history.build_training_context",
-                        lambda key, **kw: STUB_CONTEXT if key else "")
+    """手写编排与 LangGraph 从同一份记录生成相同的文本和摘要。"""
+    from tests.test_core.test_training_history import FakeLongTerm, FakeStore, _log
 
-    v1 = Orchestrator._training_context("athlete-1")
-    v2 = ingest_node(SimpleNamespace(), {
-        "profile": {"goal": "增肌"}, "athlete_key": "athlete-1",
-    })["training_context"]
+    memory = FakeLongTerm()
+    memory.build_context_for_prompt = lambda key: ""
+    logs = FakeStore([_log("2026-09-21", "卧推", 50)])
+    monkeypatch.setattr("src.core.training_history._default_store", lambda: logs)
+    orch = Orchestrator.__new__(Orchestrator)
+    orch.long_term = memory
+    profile = {"goal": "增肌"}
+    text, reference, _, _ = orch._plan_inputs(profile, "athlete-1")
+    graph = ingest_node(SimpleNamespace(long_term=memory), {
+        "profile": profile, "athlete_key": "athlete-1",
+    })
+    assert text == graph["training_context"]
+    assert "1 次训练" in text
+    assert reference == graph["training_reference"]
+    assert reference["history"]["sessions"] == 1
 
-    assert v1 == v2 == STUB_CONTEXT
 
-
-def test_both_backends_yield_empty_without_athlete_key(monkeypatch):
-    """没有 athlete_key 时两个后端都应得到空串，而不是 None 或异常。"""
-    monkeypatch.setattr("src.core.training_history.build_training_context",
-                        lambda key, **kw: STUB_CONTEXT if key else "")
-
-    assert Orchestrator._training_context(None) == ""
-    assert ingest_node(SimpleNamespace(), {
-        "profile": {"goal": "增肌"},
-    })["training_context"] == ""
+def test_both_backends_yield_empty_without_athlete_key():
+    """匿名无身份不读训练记录，也不生成参考。"""
+    orch = Orchestrator.__new__(Orchestrator)
+    orch.long_term = None
+    assert orch._plan_inputs({"goal": "增肌"}, None) == ("", {}, "", True)
+    result = ingest_node(SimpleNamespace(), {"profile": {"goal": "增肌"}})
+    assert result["training_context"] == ""
+    assert result["training_reference"] == {}
 
 
 # ----------------------------------------------------------------------

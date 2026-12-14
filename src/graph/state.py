@@ -32,6 +32,8 @@ class CoachState(TypedDict, total=False):
     conv_context: str             # sliding-window + summarized conversation context
     plan_context: str             # summary of a previously delivered plan
     training_context: str         # training execution history + confirmed adjustments
+    training_reference: dict     # display-safe summary of the same inputs
+    use_shared_cache: bool       # no personalized inputs or unavailable source status
     long_term_context: str        # cross-session profile memory (goal/injuries/habits/equipment)
 
     # 命中的急症信号词（空列表＝没有）。在 ingest 阶段就定下来，让路由据此跳过

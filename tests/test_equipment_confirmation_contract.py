@@ -114,10 +114,10 @@ class TestFrontendContract:
         assert "SCENE_EQUIPMENT[s]" not in body
 
     def test_checking_equipment_marks_confirmed(self):
-        assert "if (sel.dataset.for === 'equipment-tags') markEquipmentConfirmed();" in self.html
+        assert "if (target.id === 'equipment-tags') markEquipmentConfirmed();" in self.html
 
     def test_scene_change_only_refreshes_unconfirmed_list(self):
-        assert "if (!equipmentConfirmed) syncEquipmentFromScenes();" in self.html
+        assert "target.id === 'scene-tags' && !equipmentConfirmed" in self.html
 
     def test_backfill_restores_confirmation_state(self):
         assert "equipmentConfirmed = !!profile.equipment_confirmed;" in self.html

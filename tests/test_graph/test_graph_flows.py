@@ -211,6 +211,60 @@ def test_cache_hit_short_circuits_pipeline():
 # Rewrite loop
 # ---------------------------------------------------------------------------
 
+def test_current_training_reference_bypasses_shared_cache_and_reaches_writer(monkeypatch):
+    from src.core.training_advice import InMemoryAdviceStore, resolve_advice
+    from tests.test_core.test_training_history import FakeLongTerm, FakeStore, _log
+
+    query = "帮我设计计划"
+    runtime = make_runtime(cache_return=valid_plan() | {
+        "plan_id": "cached", "_persistence_allowed": True, "requires_review": False,
+        "explain": {"training_reference": {"history_status": "included"}},
+    })
+    logs = FakeStore([_log("2026-09-21", "卧推", 50)])
+    get_logs = logs.get_logs
+    logs.get_logs = lambda key, weeks: get_logs(key, weeks) if key == "owner-a" else []
+    memory = FakeLongTerm()
+    runtime.deps.long_term.redis = memory.redis
+    runtime.deps.long_term.prefix = memory.prefix
+    monkeypatch.setattr("src.core.training_history._default_store", lambda: logs)
+    monkeypatch.setattr("src.core.training_history._default_long_term", lambda: memory)
+    advice = InMemoryAdviceStore()
+    artifact = advice.create("owner-a", [{"item_id": "private-id", "type": "progress",
+                             "exercise_name": "卧推", "suggested": {"weight": 55.0}}], "")
+    resolve_advice(artifact.advice_id, ["private-id"], store=advice, long_term=memory)
+
+    captured = []
+    writer = runtime.deps.writer.write_plan_stream
+
+    def record_writer(*args, **kwargs):
+        captured.append(kwargs["training_context"])
+        yield from writer(*args, **kwargs)
+
+    runtime.deps.writer.write_plan_stream = record_writer
+
+    def invoke(key):
+        tid = runtime.new_thread_id()
+        inputs = build_inputs(make_profile(), query=query, thread_id=tid, athlete_key=key)
+        return runtime.graph.invoke(inputs, runtime.config_for(tid))["final_payload"]
+
+    fresh = invoke("owner-a")
+    assert fresh["plan_id"] != "cached"
+    assert "55kg" in captured[0] and "1 次训练" in captured[0]
+    ref = fresh["explain"]["training_reference"]
+    assert ref == {
+        "history_status": "included", "adjustments_status": "included",
+        "history": {"weeks": 8, "sessions": 1, "completion_pct": 100, "avg_rpe": 7.0},
+        "adjustments": [{"type": "progress", "label": "加重", "target_weight_kg": 55.0}],
+    }
+    assert logs.calls == [("owner-a", 8)]
+    assert "set" not in runtime.deps.cache.names()
+
+    other = invoke("owner-b")
+    assert other["plan_id"] == "cached"
+    assert "training_reference" not in other["explain"]
+    assert len(captured) == 1
+
+
 def test_single_rewrite_then_safe_delivery():
     runtime = make_runtime(checks=[unsafe_check(), safe_check()])
     state, _, _ = invoke_plan(runtime, make_profile())

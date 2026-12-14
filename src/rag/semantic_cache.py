@@ -13,8 +13,9 @@ from src.storage.redis_client import RedisClient
 
 logger = logging.getLogger(__name__)
 
-_CACHE_PREFIX = "cache:fitness:v2:"
-_SCHEMA_VERSION = 2
+# Old shared entries may reflect historical inputs that were not in their cache key.
+_CACHE_PREFIX = "cache:fitness:v3:"
+_SCHEMA_VERSION = 3
 _MAX_SCAN = 200
 _SCAN_WARN_MS = 100
 _FINGERPRINT_LENGTH = 16

@@ -185,11 +185,11 @@ class Orchestrator:
 
     def _persist_if_safe(self, profile: dict, query: str, result: dict,
                          session_id: str | None = None,
-                         athlete_key: str | None = None) -> bool:
+                         athlete_key: str | None = None, *, use_shared_cache: bool = True) -> bool:
         """Persist only a fully safe terminal result."""
         return plan_finalization.persist_if_safe(
             self.cache, self.conversation, self.long_term,
-            profile, query, result, session_id, athlete_key)
+            profile, query, result, session_id, athlete_key, use_shared_cache=use_shared_cache)
 
     def generate_plan(self, profile: UserProfileInput, query: str = "",
                       athlete_key: str | None = None) -> dict:
@@ -203,19 +203,14 @@ class Orchestrator:
         signals = plan_finalization.emergency_signals_for(profile_dict, query)
         if signals:
             return plan_finalization.emergency_stop_payload(signals)
-        cached = self._safe_cached_result(self.cache.get(profile_dict, query),
+        training_context, training_reference, long_term_context, use_shared_cache = (
+            self._plan_inputs(profile_dict, athlete_key))
+        if use_shared_cache:
+            cached = self._safe_cached_result(self.cache.get(profile_dict, query),
                                               expected_goal=expected_goal, profile=profile_dict)
-        if cached:
-            logger.info("Cache hit for plan generation")
-            return cached
-
-        # 训练历史上下文：放在缓存判断之后计算，命中缓存时不必白查一次数据库
-        training_context = self._training_context(athlete_key)
-
-        # 跨会话画像记忆（目标/伤病/运动习惯/器械）。与流式版共用同一条注入路径
-        # （planner + writer），两条编排路径不会漂移；身份键也必须与写入侧一致。
-        long_term_key = plan_finalization.long_term_user_key(profile_dict, athlete_key)
-        long_term_context = self.long_term.build_context_for_prompt(long_term_key) or ""
+            if cached:
+                logger.info("Cache hit for plan generation")
+                return cached
 
         # 2. 规划器 —— 如果没有 query，用用户目标构造默认查询
         plan = self.planner.plan(query or f"为{profile.goal}目标生成训练计划", profile_dict,
@@ -306,8 +301,9 @@ class Orchestrator:
         if not plan_goal_matches(result, expected_goal):
             raise GoalConsistencyError("训练计划目标与用户目标不一致")
         result["explain"] = build_explanation(
-            plan, retrieved, result, profile=profile_dict)
-        self._persist_if_safe(profile_dict, query, result, athlete_key=athlete_key)
+            plan, retrieved, result, profile=profile_dict, training_reference=training_reference)
+        self._persist_if_safe(profile_dict, query, result, athlete_key=athlete_key,
+                              use_shared_cache=use_shared_cache)
         task.complete()
         return self._review_pending_result(profile_dict, query, result,
                                            athlete_key=athlete_key)
@@ -326,29 +322,21 @@ class Orchestrator:
             conv_context = self.conversation.build_context_for_prompt(session_id, query or "")
             plan_context = self.conversation.get_plan_state(session_id) or ""
 
-        # 与写入侧用同一个身份键（见 plan_finalization.long_term_user_key）——
-        # 写用 athlete_key、读用 profile 指纹的话，用户永远读不回自己的偏好。
-        long_term_key = plan_finalization.long_term_user_key(profile_dict, athlete_key)
-        long_term_context = self.long_term.build_context_for_prompt(long_term_key)
         if not session_id:
-            # 同 generate_plan：急症检查排在缓存之前。没有这一条时，一句
-            # "训练时突然胸闷头晕"碰上缓存命中会直接拿到一份训练计划，
-            # 而同一句话在状态图路径会被挡下——两条入口一套口径，一处失效
-            # 就等于整套失效。
+            # 同 generate_plan：急症检查排在缓存之前。
             signals = plan_finalization.emergency_signals_for(profile_dict, query)
             if signals:
-                stopped = plan_finalization.emergency_stop_payload(signals)
-                yield ("done", stopped)
+                yield ("done", plan_finalization.emergency_stop_payload(signals))
                 return
+        training_context, training_reference, long_term_context, use_shared_cache = (
+            self._plan_inputs(profile_dict, athlete_key))
+        if not session_id and use_shared_cache:
             cached = self._safe_cached_result(self.cache.get(profile_dict, query),
                                               expected_goal=expected_goal, profile=profile_dict)
             if cached:
                 yield ("cache_hit", cached)
                 yield ("done", cached)
                 return
-
-        # 训练历史上下文：与同步版走同一条注入路径（planner + writer）
-        training_context = self._training_context(athlete_key)
 
         yield ("stage", "[分析] 正在分析你的情况...")
         # 提示词与上下文拼装抽到了 src/llm/prompts/advice.py，状态图那一侧共用同一份，
@@ -442,9 +430,9 @@ class Orchestrator:
             yield ("error", {"code": GoalConsistencyError.code, "message": "生成结果与目标不符，请重试"})
             return
         result["explain"] = build_explanation(
-            plan, retrieved, result, profile=profile_dict)
+            plan, retrieved, result, profile=profile_dict, training_reference=training_reference)
         self._persist_if_safe(profile_dict, query, result, session_id=session_id,
-                              athlete_key=athlete_key)
+                              athlete_key=athlete_key, use_shared_cache=use_shared_cache)
         yield ("done", self._review_pending_result(profile_dict, query, result,
                                                    athlete_key=athlete_key))
 
@@ -863,18 +851,20 @@ class Orchestrator:
         """用身体数据组合生成伪用户 ID，无认证场景下的跨会话标识。"""
         return plan_finalization.make_user_key(profile)
 
-    @staticmethod
-    def _training_context(athlete_key: str | None) -> str:
-        """取该运动员的训练历史上下文，用于注入生成 Prompt。
+    def _plan_inputs(self, profile: dict, athlete_key: str | None) -> tuple[str, dict, str, bool]:
+        """Use only the resolved owner for historical generation inputs."""
+        from src.core.training_history import build_training_inputs, can_use_shared_plan_cache
 
-        与 _make_user_key 一样是薄包装：真正的组装（读日志 → 聚合 → 渲染）
-        在 training_history.build_training_context()，手写编排与 LangGraph 编排
-        调用的是同一个函数，两个后端因此不可能漂移。
-
-        任何异常或无数据都返回空串——训练历史是生成质量的增强项，不是必需项。
-        """
-        from src.core.training_history import build_training_context
-        return build_training_context(athlete_key)
+        text, reference = build_training_inputs(athlete_key, long_term=self.long_term)
+        profile_context = ""
+        if athlete_key:
+            try:
+                profile_context = self.long_term.build_context_for_prompt(
+                    plan_finalization.long_term_user_key(profile, athlete_key)) or ""
+            except Exception as exc:
+                logger.debug("长期记忆读取跳过：%s", type(exc).__name__)
+                return text, reference, "", False
+        return text, reference, profile_context, can_use_shared_plan_cache(text, reference, profile_context)
 
     def _summarize_plan_for_context(self, plan: dict) -> str:
         """【私有方法】从训练计划提取摘要，供多轮对话的 plan_state 存储。"""

@@ -266,7 +266,7 @@ async def test_apply_persists_only_selected_items(client, store, monkeypatch):
     monkeypatch.setattr("src.core.training_history.save_adjustments", fake_save)
 
     resp = await client.post("/api/training-advice/apply", json={
-        "advice_id": created["advice_id"], "accepted_item_ids": [target]})
+        "advice_id": created["advice_id"], "athlete_key": "k1", "accepted_item_ids": [target]})
     assert resp.status_code == 200
     assert resp.json()["status"] == "advice_applied"
     # 只写入勾选的那一条，未勾选的 swap 不应被持久化
@@ -277,9 +277,62 @@ async def test_apply_persists_only_selected_items(client, store, monkeypatch):
 @pytest.mark.anyio
 async def test_apply_with_unknown_id_returns_409(client):
     resp = await client.post("/api/training-advice/apply", json={
-        "advice_id": "advice_does_not_exist", "accepted_item_ids": []})
+        "advice_id": "advice_does_not_exist", "athlete_key": "k1", "accepted_item_ids": []})
     assert resp.status_code == 409
     assert resp.json()["error"]["code"] == "ADVICE_EXPIRED"
+
+
+@pytest.mark.anyio
+async def test_apply_write_not_acknowledged_can_retry_same_advice(client, monkeypatch):
+    from app import server
+    from src.core.training_advice import advice_store
+    from src.core.training_history import load_adjustments
+    from src.memory.long_term import LongTermMemory
+
+    class RetryRedis:
+        def __init__(self):
+            self.available = False
+            self.data = {}
+
+        def set(self, key, value):
+            if not self.available:
+                return False
+            self.data[key] = value
+            return True
+
+        def get(self, key):
+            return self.data.get(key)
+
+    long_term = LongTermMemory()
+    long_term.redis = RetryRedis()
+    monkeypatch.setattr(server.orch, "long_term", long_term)
+    monkeypatch.setattr("src.core.training_history._default_long_term", lambda: long_term)
+    items = [{"item_id": "i1", "type": "progress", "exercise_name": "卧推",
+              "suggested": {"weight": 62.5}}]
+    advice = advice_store.create("k1", items, "调整建议")
+    payload = {"athlete_key": "k1", "advice_id": advice.advice_id, "accepted_item_ids": ["i1"]}
+
+    failed = (await client.post("/api/training-advice/apply", json=payload)).json()
+    assert failed["save_status"] == "not_saved"
+    assert failed["status"] == "advice_pending"
+    assert failed["retryable"] is True
+    assert failed["persisted"] is False
+    assert failed["applied"] == []
+    assert load_adjustments("k1", long_term=long_term) == []
+    assert "已记录" not in failed["note"]
+
+    long_term.redis.available = True
+    saved = (await client.post("/api/training-advice/apply", json=payload)).json()
+    assert saved["save_status"] == "saved"
+    assert saved["persisted"] is True
+    assert saved["retryable"] is False
+    assert saved["applied"] == items
+    assert load_adjustments("k1", long_term=long_term) == items
+
+    first = dict(long_term.redis.data)
+    again = (await client.post("/api/training-advice/apply", json=payload)).json()
+    assert again == saved
+    assert long_term.redis.data == first  # 重复请求不能刷新调整有效期
 
 
 @pytest.mark.anyio
@@ -291,9 +344,12 @@ async def test_apply_with_empty_selection_marks_dismissed(client, store):
     created = (await client.post("/api/training-advice",
                                  json={"athlete_key": "k1"})).json()
     resp = await client.post("/api/training-advice/apply", json={
-        "advice_id": created["advice_id"], "accepted_item_ids": []})
+        "advice_id": created["advice_id"], "athlete_key": "k1", "accepted_item_ids": []})
     assert resp.status_code == 200
     assert resp.json()["status"] == "advice_dismissed"
+    assert resp.json()["save_status"] == "not_selected"
+    assert resp.json()["retryable"] is False
+    assert "已记录" not in resp.json()["note"]
     assert resp.json()["applied"] == []
 
 
@@ -307,7 +363,7 @@ async def test_apply_rejects_forged_item_ids(client, store):
     created = (await client.post("/api/training-advice",
                                  json={"athlete_key": "k1"})).json()
     resp = await client.post("/api/training-advice/apply", json={
-        "advice_id": created["advice_id"],
+        "advice_id": created["advice_id"], "athlete_key": "k1",
         "accepted_item_ids": ["伪造的动作:progress"]})
     assert resp.status_code == 200
     assert resp.json()["applied"] == []
