@@ -22,6 +22,7 @@
 """
 
 import logging
+import re
 from src.agents.planner import PlannerAgent
 from src.agents.retriever import RetrieverAgent
 from src.agents.writer import WriterAgent
@@ -51,6 +52,31 @@ from src.harness.loop import agent_loop_enabled
 from src.hitl.review_store import InMemoryReviewArtifactStore
 
 logger = logging.getLogger(__name__)
+
+
+def _plain(content: str) -> str:
+    """剥 markdown 标题行、归一空白：展开摘录给读者的是 prose，不是源格式。"""
+    lines = [ln.strip() for ln in (content or "").splitlines()]
+    return re.sub(r"\s+", " ", " ".join(ln for ln in lines if ln and not ln.startswith("#")))
+
+
+def _key_excerpt(content: str, query: str, limit: int = 120) -> str:
+    """引用展开用的关键文案：按与提问的字二元重叠挑最相关的最多两句。
+
+    确定性抽取、不过 LLM：展开即见原文关键句，不引入改写幻觉；
+    无重叠时回落首句，保证每条引用都有可展开内容。
+    """
+    sentences = [s.strip() for s in re.split(r"(?<=[。！？；])", _plain(content)) if s.strip()]
+    if not sentences:
+        return ""
+    grams = {query[i:i + 2] for i in range(len(query) - 1)}
+
+    def hits(s):
+        return sum(1 for g in grams if g in s)
+
+    picked = [s for s in sorted(sentences, key=hits, reverse=True)[:2] if hits(s) > 0]
+    text = "".join(picked or sentences[:1])
+    return text[:limit] + ("…" if len(text) > limit else "")
 
 
 class Orchestrator:
@@ -792,7 +818,8 @@ class Orchestrator:
         # 只返回实际在回答中可能被引用的高相关性来源
         source_citations = [
             {"title": c["title"], "source_file": c.get("source_file", ""),
-             "score": c.get("rerank_score") or c.get("rrf_score", 0)}
+             "score": c.get("rerank_score") or c.get("rrf_score", 0),
+             "excerpt": _key_excerpt(c.get("content", ""), question)}
             for c in relevant_sources
         ]
 

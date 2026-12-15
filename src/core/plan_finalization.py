@@ -17,6 +17,7 @@ import re
 from src.agents.output_validation import OutputValidationError, validate_training_plan
 from src.config import MANUAL_REVIEW_ENABLED
 from src.core.nutrition import calc_calorie_target
+from src.core.equipment_catalog import ALIASES as _EQUIPMENT_ALIASES
 from src.core.goal_contract import (
     plan_goal_issue,
     plan_goal_matches,
@@ -508,7 +509,7 @@ def weekly_volume_notices(result: dict, exercise_meta: dict | None) -> list[str]
 #: 复合器械写法的拆分符：库里存在「绳索或弹力带」「跳箱、杠铃杆」这类条目，
 #: 任一成分拥有即视为满足。
 _EQUIPMENT_SPLIT_RE = re.compile(r"[或、，,/]")
-_EQUIPMENT_ALIASES = {"徒手": "自重", "无器械": "自重", "瑜伽垫": "瑜伽垫"}
+# 别名表同源 equipment_catalog（选择器选项与缺件口径共用一份字典）。
 
 
 def equipment_notices(result: dict, profile: dict | None,

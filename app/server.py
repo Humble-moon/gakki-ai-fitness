@@ -2317,6 +2317,17 @@ def create_diet_log(req: DietLogRequest,
     return {"log_id": log_id, "saved": True}
 
 
+@app.get("/api/equipment-catalog")
+def equipment_catalog(principal: Principal = Depends(get_current_principal)):
+    """器械目录（规范标签＋别名/常见叫法），与缺件别名表单一事实源。
+
+    静态公共目录（与动作图示/食物库同类），不含个人数据、不按归属过滤；
+    身份依赖仍按业务路由契约声明，保持失败关闭的一致性。
+    """
+    from src.core.equipment_catalog import CATALOG, OPTIONS
+    return {"options": OPTIONS, "groups": CATALOG}
+
+
 @app.get("/api/diet-foods")
 def list_diet_foods(principal: Principal = Depends(get_current_principal),
                     athlete_key: str = ""):

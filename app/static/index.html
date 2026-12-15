@@ -545,9 +545,18 @@ body {
   border-radius: var(--radius-sm);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
   padding: 4px;
-  max-height: 240px;
+  max-height: 320px;
   overflow-y: auto;
 }
+
+/* 百项器械菜单：搜索框吸顶，滚动时始终能改关键词；计数行报总数/已选/匹配。 */
+.sel-search {
+  position: sticky; top: 0; z-index: 1; width: 100%;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-elevated); color: var(--text-primary);
+  font: 400 13px/1.4 var(--font-body);
+}
+.sel-count { margin: 0; padding: 6px 10px 2px; color: var(--text-muted); font-size: 11px; }
 
 .sel-opt {
   display: flex;
@@ -731,36 +740,6 @@ body {
 /* Two-column plan layout on wide screens */
 @media (min-width: 1400px) {
   .main { padding: 40px 64px; }
-}
-
-/* ── Splash (empty state) ── */
-.splash {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 80px 40px;
-  text-align: center;
-  color: var(--chalk-dim);
-}
-.splash .big-icon {
-  font-size: 64px;
-  margin-bottom: 8px;
-  opacity: 1;
-}
-.splash h3 {
-  font-family: var(--font-heading);
-  font-size: 18px;
-  letter-spacing: 0.4px;
-  color: var(--chalk);
-  text-transform: uppercase;
-}
-.splash p {
-  font-size: 13px;
-  max-width: 420px;
-  line-height: 1.7;
-  color: var(--chalk-faint);
 }
 
 /* ── Plan Result Grid ── */
@@ -2047,7 +2026,13 @@ body {
   color: var(--chalk-dim);
   font-family: var(--font-mono);
 }
-.chat-sources b { color: var(--cool-blue); }
+/* 引用列表：卡片化 details，展开见橙色关键文案（--accent-ink 白底 5.18 过 AA）。 */
+.source-card-group { display: grid; gap: 6px; margin-top: 10px; }
+.source-card { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); padding: 8px 12px; }
+.source-card summary { cursor: pointer; font: 600 13px/1.5 var(--font-body); color: var(--text-primary); }
+.source-card-meta { margin-top: 4px; color: var(--text-muted); font-size: 11px; }
+.src-excerpt { margin: 6px 0 2px; color: var(--accent-ink); font-size: 13px; }
+.source-empty { color: var(--text-secondary); font-size: 13px; }
 
 /* ── Stream Box ── */
 .stream-box {
@@ -3247,7 +3232,7 @@ body {
 .feature-tabs { margin-bottom: 24px; }
 .feature-panel { min-width: 0; }
 .profile-toggle { display: none; }
-:where(a:any-link, button, input, select, textarea, [role="tab"]):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+:where(a:any-link, button, input, select, textarea, summary, [role="tab"]):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 @media (max-width: 767px) {
   .app-shell { grid-template-columns: 1fr; }
   /* 窄屏是单列、整页滚，侧栏不该再自己固定高度与吸顶——
@@ -5051,9 +5036,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <!-- Saved Plans Tab -->
     <section class="tab-content feature-panel" id="panel-saved" role="tabpanel" aria-labelledby="tab-saved">
       <div class="saved-plans-head">
-        <div class="coach-title-row">
-          <span data-coach="tie" data-coach-size="36" data-coach-m="32"></span>
-          <h3>已保存计划</h3>
+        <div class="desk-head saved-desk-head">
+          <span data-coach="tie" data-coach-size="56" data-coach-m="44"></span>
+          <div><p class="coach-byline">阿铁 · 训练教练</p><h3>已保存计划</h3></div>
         </div>
         <p>生成过的计划都会自动收在这里，可以重命名或删掉。登录后跟账号走，换设备也能找回。</p>
       </div>
@@ -5364,7 +5349,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
       <div class="tab-content diet-subpanel" id="panel-diet-saved" role="tabpanel" aria-labelledby="tab-diet-saved">
         <div class="saved-plans-head">
-          <h3>我的饮食计划</h3>
+          <div class="desk-head saved-desk-head">
+            <span data-coach="man" data-coach-size="56" data-coach-m="44"></span>
+            <div><p class="coach-byline">小满 · 营养教练</p><h3>我的饮食计划</h3></div>
+          </div>
           <p>生成过的饮食计划都会自动收在这里，可以重命名或删掉。登录后跟账号走，换设备也能找回。</p>
         </div>
         <div id="diet-plans-list" class="saved-plans-list"></div>
@@ -5407,9 +5395,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
           <div class="diet-drawer-handle" aria-hidden="true"></div>
           <div class="feature-card log-composer">
             <div class="result-header diet-drawer-head">
-              <div class="coach-title-row">
-                <span data-coach="man" data-coach-size="36" data-coach-m="32"></span>
-                <h3 id="diet-drawer-title">记录这一餐</h3>
+              <div class="desk-head drawer-desk-head">
+                <span data-coach="man" data-coach-size="48" data-coach-m="40"></span>
+                <div><p class="coach-byline">小满 · 营养教练</p><h3 id="diet-drawer-title">记录这一餐</h3></div>
               </div>
               <button class="diet-drawer-close" id="btn-close-diet-drawer" type="button" aria-label="关闭记录抽屉">✕</button>
             </div>
@@ -5453,9 +5441,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="tab-content diet-subpanel" id="panel-diet-stats" role="tabpanel" aria-labelledby="tab-diet-stats">
         <div class="feature-card">
           <div class="result-header diet-stats-head">
-            <div class="coach-title-row">
-              <span data-coach="man" data-coach-size="36" data-coach-m="32"></span>
-              <h3>摄入统计</h3>
+            <div class="desk-head stats-desk-head">
+              <span data-coach="man" data-coach-size="48" data-coach-m="40"></span>
+              <div><p class="coach-byline">小满 · 营养教练</p><h3>摄入统计</h3></div>
             </div>
             <button class="btn-secondary" id="btn-refresh-diet-stats" type="button">刷新</button>
           </div>
@@ -5668,6 +5656,8 @@ function renderSourceList(node, sources) {
     const summary = document.createElement('summary');
     appendText(summary, `《${readableSourceTitle(source)}》`);
     card.appendChild(summary);
+    // 展开见关键文案：后端确定性抽取的原文关键句，橙色文字支保证白底 AA。
+    if (source?.excerpt) card.appendChild(el('p', 'src-excerpt', source.excerpt));
     const meta = document.createElement('div');
     meta.className = 'source-card-meta';
     const filename = source?.filename || '';
@@ -5686,15 +5676,18 @@ function renderSourceList(node, sources) {
 // ── Scene → Equipment mapping ──
 const SCENE_EQUIPMENT = {
   '居家':   ['哑铃', '自重', '弹力带'],
-  '健身房': ['哑铃', '杠铃', '绳索', '腿举机', '史密斯机', '引体向上架', '龙门架'],
+  '健身房': ['哑铃', '杠铃', '绳索', '腿举机', '史密斯机', '单杠', '固定器械', '凳'],
   '户外':   ['自重', '弹力带', '单杠'],
 };
 
-// 器械清单＝场景推断并集＋常见器械；默认未确认，用户勾选才算确认（后端同口径）。
-const EQUIPMENT_OPTIONS = [...new Set([
+// 器械清单默认未确认，用户勾选才算确认（后端同口径）。
+// 目录由后端 /api/equipment-catalog 供给（与别名表单一事实源，≥100 项）；
+// 抓取失败回落场景并集＋常见器械，离线演示不让选择器开天窗。
+const EQUIPMENT_FALLBACK = [...new Set([
   ...Object.values(SCENE_EQUIPMENT).flat(),
   '凳', '壶铃', '固定器械', 'TRX', '瑜伽垫',
 ])];
+let equipmentOptions = EQUIPMENT_FALLBACK;
 let equipmentConfirmed = false;
 
 function setEquipmentHint() {
@@ -5715,12 +5708,13 @@ function syncEquipmentFromScenes() {
     [...new Set(getTags('scene-tags').flatMap(s => SCENE_EQUIPMENT[s] || []))]);
 }
 
-// 选项按钮启动时生成：与场景多选同构，initSelects 照常绑定。
+// 选项按钮启动时生成（回落集，离线/加载前可用）；load 事件后器械包升级为
+// 后端目录（≥100 项＋搜索）。点击走 menu 委托，升级后的选项天然可点。
 function buildEquipmentOptions() {
   const menu = document.querySelector('.sel[data-for="equipment-tags"] .sel-menu');
   if (!menu || menu.childElementCount) return;
   const initial = new Set(getTags('equipment-tags'));
-  menu.innerHTML = EQUIPMENT_OPTIONS.map(v =>
+  menu.innerHTML = equipmentOptions.map(v =>
     `<button type="button" role="option" data-val="${v}" class="sel-opt${initial.has(v) ? ' on' : ''}"><span class="tick">✓</span>${v}</button>`).join('');
 }
 
@@ -6536,14 +6530,15 @@ function initSelects() {
     const valNode = sel.querySelector('.sel-val');
     const target = document.getElementById(sel.dataset.for);
     const multi = sel.dataset.multi === '1';
-    const opts = [...sel.querySelectorAll('.sel-opt')];
+    // 选项可能异步到达（器械目录后端供给），一律现查；点击走 menu 委托。
+    const optsOf = () => [...sel.querySelectorAll('.sel-opt')];
 
-    const chosen = () => opts.filter(o => o.classList.contains('on'));
+    const chosen = () => optsOf().filter(o => o.classList.contains('on'));
 
     const syncLabel = () => {
       const on = chosen();
       if (on.length) {
-        valNode.textContent = on.map(o => o.dataset.val).join('、');
+        valNode.textContent = selLabel(on);
         valNode.classList.remove('ph');
       } else {
         valNode.textContent = '未选择';
@@ -6575,17 +6570,19 @@ function initSelects() {
       if (sel.classList.contains('open')) close(); else open();
     });
 
-    opts.forEach(opt => opt.addEventListener('click', e => {
+    menu.addEventListener('click', e => {
+      const opt = e.target.closest('.sel-opt');
+      if (!opt || !menu.contains(opt)) return;
       e.stopPropagation();
       if (multi) {
         opt.classList.toggle('on');   // 多选：切完不收起，方便连选
       } else {
-        opts.forEach(o => o.classList.toggle('on', o === opt));
+        optsOf().forEach(o => o.classList.toggle('on', o === opt));
         close();
       }
       syncLabel();
       commit();
-    }));
+    });
 
     // Esc 收起并把焦点还给按钮，键盘用户不会掉在空处
     sel.addEventListener('keydown', e => {
@@ -6605,6 +6602,11 @@ function initSelects() {
 function getTags(id) {
   return (document.getElementById(id)?.value || '').split(',').filter(Boolean);
 }
+
+// 百项清单连选时标签不铺满整行：前三项＋计数（syncLabel 与回填共用）。
+const selLabel = on => on.length > 3
+  ? on.slice(0, 3).map(o => o.dataset.val).join('、') + ` 等 ${on.length} 项`
+  : on.map(o => o.dataset.val).join('、');
 
 function getProfile() {
   const equipment = getTags('equipment-tags');
@@ -6644,7 +6646,7 @@ function setSelectValue(targetId, value) {
   const on = opts.filter(o => o.classList.contains('on'));
   const valNode = sel.querySelector('.sel-val');
   if (valNode) {
-    valNode.textContent = on.length ? on.map(o => o.dataset.val).join('、') : '未选择';
+    valNode.textContent = on.length ? selLabel(on) : '未选择';
     valNode.classList.toggle('ph', !on.length);
   }
   target.value = on.map(o => o.dataset.val).join(',');
@@ -12373,11 +12375,19 @@ function coachTalk() {}
 function mountCoach() { return null; }
 function setCoachState() {}
 window.addEventListener('load', () => {
-  fetch('/static/coach.js').then((r) => r.text()).then((code) => {
-    const s = document.createElement('script');
-    s.textContent = code;
-    document.body.appendChild(s);
-  }).catch(() => {});
+  // 延后 300ms 再拉懒加载包：立即刷新/跳转时不与下一跳首屏抢带宽（3G 复测口径）。
+  setTimeout(() => {
+    fetch('/static/coach.js').then((r) => r.text()).then((code) => {
+      const s = document.createElement('script');
+      s.textContent = code;
+      document.body.appendChild(s);
+    }).catch(() => {});
+    fetch('/static/equipment.js').then((r) => r.text()).then((code) => {
+      const s = document.createElement('script');
+      s.textContent = code;
+      document.body.appendChild(s);
+    }).catch(() => {});
+  }, 300);
 });
 
 </script>
