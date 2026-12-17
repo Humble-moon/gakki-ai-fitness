@@ -136,7 +136,7 @@ class TestResumeEntryPoints:
 
     def test_plan_day_button_upgrades_to_resume(self):
         body = _fn_body("renderPlanDays")
-        assert "'▸ 继续训练'" in body
+        assert "'继续训练'" in body
         assert "is-resume" in body
         assert "openWorkout(draft.day, draft.planMeta, draft)" in body
 
@@ -281,9 +281,9 @@ class TestMobileReachability:
         assert ".resume-banner-close { order: 2; width: 44px; height: 44px; }" in HTML
         assert ".set-check { width: 44px; height: 44px; }" in HTML
         assert ".diet-chip { min-height: 44px; }" in HTML
-        assert ".diet-log-food-row .log-entry-remove { width: 44px; height: 44px; font-size: 15px; }" in HTML
+        assert ".diet-log-food-row .log-entry-remove { width: 44px; height: 44px; font-size: 16px; }" in HTML
 
     def test_orange_white_ctas_in_large_text_tier(self):
         login = HTML[HTML.index(".login-btn {"):HTML.index(".login-btn:active")]
-        assert "font-size: 19px; font-weight: 700;" in login
-        assert "#btn-generate { min-height: 48px; padding: 10px 12px; font-size: 19px; }" in HTML
+        assert "font-size: 20px; font-weight: 700;" in login
+        assert "#btn-generate { min-height: 48px; padding: 10px 12px; font-size: 20px; }" in HTML

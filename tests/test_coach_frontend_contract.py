@@ -42,8 +42,8 @@ def test_page_hooks_remain_wired(fn):
 def test_hero_width_changes_with_viewport_not_just_initial_mount():
     rules = COACH.split('@media (max-width: 768px)', 1)
     assert len(rules) == 2
-    assert re.search(r'\.coach-hero[^{}]*\{[^{}]*120px', rules[0])
-    assert re.search(r'\.coach-hero[^{}]*\{[^{}]*80px', rules[1])
+    assert re.search(r'\.coach-hero[^{}]*\{[^{}]*40px', rules[0])
+    assert re.search(r'\.coach-hero[^{}]*\{[^{}]*32px', rules[1])
 
 
 def test_motion_is_opt_in_and_no_persistent_animation_or_overlay():

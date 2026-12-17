@@ -370,7 +370,7 @@ class TestVisualUpgradeStep3:
         # 原先无规则→浏览器默认 16px 黑字，与全页提示字号脱节
         block = HTML[HTML.index('.status-panel, .error-panel {'):
                      HTML.index('.status-panel { color')]
-        assert 'font-size: 12.5px' in block
+        assert 'font-size: 12px' in block  # 高端化字号梯：meta 12
         assert 'font-family: var(--font-body)' in block
         assert '.status-panel { color: var(--status-safe); }' in HTML
         assert '.error-panel { color: var(--danger); }' in HTML

@@ -96,6 +96,19 @@ async def test_get_memory_labels_source_by_origin(client):
 
 
 @pytest.mark.anyio
+async def test_get_memory_diet_preferences_source_is_diet_page(client, memory):
+    """饮食偏好在饮食计划页填写，来源标签不能笼统说成训练档案。"""
+    memory._prefs["diet_preferences"] = {
+        "value": {"allergies": ["无"], "health": "健康", "diseases": [],
+                  "avoid_foods": ["无"], "notes": ""},
+        "updated_at": "2026-11-21T00:00:00+00:00",
+    }
+    body = (await client.get("/api/memory", params={"athlete_key": "k1"})).json()
+    diet = next(p for p in body["preferences"] if p["key"] == "diet_preferences")
+    assert diet["source_label"] == "你在饮食计划里填写的"
+
+
+@pytest.mark.anyio
 async def test_get_memory_marks_stale_entries(client):
     """写入时间久远的条目要能被标出来，让用户知道它可能已不作数。"""
     from app import server

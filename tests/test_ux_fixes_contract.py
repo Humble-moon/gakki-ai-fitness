@@ -50,7 +50,7 @@ class TestRefreshRestoresPlan:
         assert "renderPlanResult(area, plan)" in fn
         assert "showPlanSaveBarHidden()" in fn
         assert "activateTab" not in fn and "scrollIntoView" not in fn
-        assert "生成新计划会替换它" in fn
+        assert "最近保存 · " in fn
 
     def test_restore_runs_after_identity_and_migration(self):
         assert "migrateLocalHistory().then(() => {" in HTML
@@ -125,22 +125,21 @@ class TestMinorObservations:
         fn = _fn_body("buildWorkoutSetRow")
         assert "组重量（公斤）" in fn and "组次数" in fn
 
-    def test_start_button_shares_generate_orange(self):
-        # 2026-12-14 用户要求「生成计划」与「开始训练」同色：统一 --accent-strong。
-        # 白字压这支橙只有 3.56，19px 粗体大字档是该配色成立的条件，一并锁住。
+    def test_start_button_quiet_secondary(self):
+        # 高端化定稿：每屏只留一个主 CTA，日卡入口降次级（白底橙字 5.18 过 AA）。
+        # 覆盖 12-14 早间同色决策；入口与业务逻辑保留。
         block = HTML[HTML.index(".plan-start-btn {"):HTML.index(".plan-start-btn:hover")]
-        assert "background: var(--accent-strong);" in block
-        assert "color: var(--on-accent);" in block
-        assert "font-size: 19px;" in block
-        assert "font-weight: 700;" in block
+        assert "background: var(--bg-elevated);" in block
+        assert "color: var(--accent-ink);" in block
+        assert "font-size: 16px;" in block
 
     def test_decorative_marks_hidden_from_readers(self):
         assert '<div class="ec-mark">' not in HTML
         assert "markNode.setAttribute('aria-hidden', 'true');" in _fn_body("composedEmpty")
 
     def test_heading_level_and_plain_labels(self):
-        assert '<small class="desk-signature" lang="en">Ready to Forge</small>' in HTML
-        assert '<small class="desk-signature" lang="en">Motion Inspector</small>' in HTML
+        assert 'Ready to Forge' not in HTML  # 装饰英文随高端化定稿移除
+        assert 'Motion Inspector' not in HTML
         assert '<h2 id="plan-desk-title">' in HTML
         assert "${exercises.length} 个动作" in HTML
         assert "} EX`" not in HTML
@@ -161,4 +160,34 @@ class TestMinorObservations:
         assert "'instant' : 'smooth'" in fn
 
     def test_smallest_fonts_raised(self):
-        assert re.search(r"\.coach-byline, \.desk-signature,[^{]+\{[^}]*font-size: 13px;", HTML)
+        assert re.search(r"\.coach-byline \{ color: var\(--text-secondary\); font-size: 14px;", HTML)
+
+
+class TestMemoryPanelReadable:
+    """记忆面板不能把原始字段名和整份 JSON 甩给用户看。"""
+
+    def test_diet_preferences_has_label_and_readable_fields(self):
+        # 饮食偏好是后端会写入的第五个用户填写键，漏配标签就会裸奔键名＋JSON。
+        assert "diet_preferences: '饮食偏好'" in HTML
+        for field in ("allergies: '过敏'", "health: '健康状况'",
+                      "diseases: '疾病'", "avoid_foods: '忌口'"):
+            assert field in HTML, f"饮食偏好字段 {field} 应有中文标签"
+
+
+class TestEditConditionsVisibleResponse:
+    """「修改条件」点下去必须有可见响应：展开／定位／聚焦圈，不能静默 focus。"""
+
+    def test_edit_conditions_opens_scrolls_and_focuses(self):
+        fn = _fn_body("editPlanConditions")
+        assert "toggleProfileEditor(toggle)" in fn
+        assert "scrollIntoView" in fn
+        assert "focus({ preventScroll: true })" in fn
+
+    def test_edit_conditions_flashes_profile_once(self):
+        # 只 focus 单个输入框提示太弱（用户曾报「无响应」），整组档案一次性高光；
+        # 必须有限次数，且重播走 remove+回流，不留常驻动画。
+        assert ".profile-editor.is-flash { animation: ed-flash 1s 1; }" in HTML
+        assert "@keyframes ed-flash { from { background: rgba(var(--accent-rgb), .10); } }" in HTML
+        fn = _fn_body("editPlanConditions")
+        assert "classList.remove('is-flash')" in fn
+        assert "classList.add('is-flash')" in fn

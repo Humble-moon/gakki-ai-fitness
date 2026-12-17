@@ -1311,7 +1311,8 @@ def test_nutrition_block_shows_the_basis_not_just_the_number():
     """
     fn = _fn_body("renderPlanNutrition")
 
-    assert "nutrition-value" in fn and "nutrition-basis" in fn
+    assert "nutrition-value" in fn and "calc-basis" in fn
+    assert "计算依据" in fn
     assert "nutrition.basis" in fn
 
 

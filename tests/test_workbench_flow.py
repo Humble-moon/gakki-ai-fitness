@@ -75,7 +75,7 @@ def test_programmatic_navigation_refreshes_visible_panel_once():
 
 
 def test_zero_experience_and_confirmed_empty_equipment_survive_form_roundtrip():
-    inputs = {n.get('id'): n.get('value', '') for n in PAGE.xpath('//*[@id="profile-editor"]//input')}
+    inputs = {n.get('id'): n.get('value', '') for n in PAGE.xpath('//*[@id="profile-editor"]//*[self::input or self::textarea]')}
     run_js(['getProfile', 'applyProfileToForm'], f'''const assert = require('node:assert/strict');
        const fields=Object.fromEntries(Object.entries({json.dumps(inputs)}).map(([k,v])=>[k,{{
          raw:v, get value(){{return this.raw}}, set value(next){{this.raw=String(next)}}

@@ -1599,7 +1599,8 @@ def _pref_source_label(key: str) -> str:
     if key == _ADJUSTMENT_PREF_KEY:
         return "AI 建议，你确认采纳"
     if key in _USER_FILLED_PREF_KEYS:
-        return "你在训练档案里填写的"
+        # 饮食偏好在饮食计划页填写，不在训练档案侧栏——来源要如实说。
+        return "你在饮食计划里填写的" if key == "diet_preferences" else "你在训练档案里填写的"
     return "系统记录"
 
 
