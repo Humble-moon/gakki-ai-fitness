@@ -1339,7 +1339,9 @@ body {
   overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid var(--steel);
-  border-radius: 999px;
+  /* 浮层用卡片圆角：999px 在高容器上会被等比压成巨椭圆，
+     把右上关闭按钮和底部行裁掉（用户报「显示不全、没有返回」）。 */
+  border-radius: var(--radius-md);
   box-shadow: 0 1px 2px rgba(0,0,0,0.03);
   animation: workoutRise 0.22s var(--ease-out);
   overscroll-behavior: contain;
@@ -5528,8 +5530,7 @@ function toggleProfileEditor(button) {
 function editPlanConditions() {
   const editor = document.getElementById('profile-editor');
   const toggle = document.querySelector('.profile-toggle');
-  // 窄屏档案默认折叠先展开，宽屏直接定位；按按钮可见性判断，不硬编码断点。
-  // 程序化 focus 不触发 focus-visible，档案内靠 :focus 显圈（见 CSS），否则静默聚焦像无响应。
+  // 窄屏先展开宽屏直接定位；一次性高光＋聚焦，否则像无响应。
   if (toggle && toggle.getAttribute('aria-expanded') === 'false'
       && getComputedStyle(toggle).display !== 'none') toggleProfileEditor(toggle);
   editor.scrollIntoView({ block: 'nearest' });
@@ -7100,7 +7101,8 @@ async function streamFrom(url, body, outputId, mode, signal, isCurrent = () => t
         resultArea.appendChild(saveBar);
         autoSavePlan(data).then(ok => {
           if (ok) {
-            const jump = el('button', 'btn-text', '已存入「我的计划」 · 去看看');
+            // 按钮块：复用次级块按钮样式；文字链接会被当成状态语忽略。
+            const jump = el('button', 'plan-start-btn', '已存入「我的计划」 · 去看看');
             jump.type = 'button';
             jump.onclick = () => activateTab('tab-saved');
             saveHint.replaceChildren(jump);

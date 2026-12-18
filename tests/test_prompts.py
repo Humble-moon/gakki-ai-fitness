@@ -13,6 +13,18 @@ def test_factchecker_prompt_includes_plan():
     assert "下背痛" in msgs[1]["content"]
 
 
+def test_factchecker_prompt_forbids_self_contradictory_fix():
+    """曾出现「爆发动作次数一多就散」却反手推荐借力推举 8-12 次的自相矛盾提示。
+
+    理由与改法同句必须同时成立：这条约束锁进系统提示词，防模型再犯。
+    """
+    msgs = build_fact_checker_messages({"days": []}, {})
+    system_prompt = msgs[0]["content"]
+    assert "改法不许和同句的理由自相矛盾" in system_prompt
+    assert "≤5 次" in system_prompt
+    assert "借力/借势" in system_prompt
+
+
 def test_writer_prompt_matches_training_plan_output_metadata():
     msgs = build_writer_messages([], {"days_per_week": 3}, "增肌")
     system_prompt = msgs[0]["content"]

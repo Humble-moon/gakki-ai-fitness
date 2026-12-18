@@ -174,6 +174,27 @@ class TestMemoryPanelReadable:
             assert field in HTML, f"饮食偏好字段 {field} 应有中文标签"
 
 
+class TestProfileOverlayUsable:
+    """个人中心浮层不能裁掉自己的关闭按钮与底部行。"""
+
+    def test_profile_sheet_uses_card_radius_not_capsule(self):
+        # 999px 在高浮层上被等比压成巨椭圆：右上 × 与底部行落进裁掉角里，
+        # 用户报「显示不全并且没有返回的按钮」。
+        start = HTML.index(".profile-sheet {")
+        block = HTML[start:HTML.index("}", start)]
+        assert "border-radius: var(--radius-md)" in block
+        assert not re.search(r"border-radius:\s*999px", block)
+
+
+class TestSaveJumpButtonBlock:
+    """「已存入·去看看」必须是看得见的按钮块，不是会被忽略的文字链接。"""
+
+    def test_save_jump_uses_secondary_block_button(self):
+        # 计划成功后的渲染在 streamFrom（generatePlan 委托流式处理）。
+        fn = _fn_body("streamFrom")
+        assert "el('button', 'plan-start-btn', '已存入「我的计划」 · 去看看')" in fn
+
+
 class TestEditConditionsVisibleResponse:
     """「修改条件」点下去必须有可见响应：展开／定位／聚焦圈，不能静默 focus。"""
 
