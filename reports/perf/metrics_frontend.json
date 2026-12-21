@@ -1,0 +1,33 @@
+{
+ "base": "http://127.0.0.1:8511",
+ "runs": [
+  {
+   "viewport": "mobile",
+   "cpu_throttle": 4,
+   "lcp_ms": 184,
+   "cls": 0,
+   "tbt_ms": 0,
+   "fcp_ms": 184,
+   "dcl": 224.4,
+   "load": 225.7,
+   "transfer_bytes": 291471,
+   "requests": 18,
+   "index_bytes": 123599,
+   "css_bytes": 3616
+  },
+  {
+   "viewport": "desktop",
+   "cpu_throttle": 1,
+   "lcp_ms": 0,
+   "cls": 0,
+   "tbt_ms": 0,
+   "fcp_ms": 88,
+   "dcl": 43.2,
+   "load": 49.2,
+   "transfer_bytes": 291471,
+   "requests": 18,
+   "index_bytes": 123599,
+   "css_bytes": 3616
+  }
+ ]
+}

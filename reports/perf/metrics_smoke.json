@@ -1,0 +1,115 @@
+{
+ "base": "http://127.0.0.1:8511",
+ "steps": [
+  {
+   "step": "health_live",
+   "status": 200,
+   "ok": true,
+   "ms": 5.5
+  },
+  {
+   "step": "health_ready",
+   "status": 200,
+   "ok": true,
+   "ms": 24.3,
+   "body": {
+    "status": "ok",
+    "checks": {
+     "provider": "configured",
+     "postgres": "ok",
+     "redis": "ok"
+    }
+   }
+  },
+  {
+   "step": "guest",
+   "status": 200,
+   "ok": true,
+   "ms": 9.5
+  },
+  {
+   "step": "profile_patch",
+   "status": 200,
+   "ok": true,
+   "ms": 4.3
+  },
+  {
+   "step": "profile_get",
+   "status": 200,
+   "ok": true,
+   "ms": 2.1
+  },
+  {
+   "step": "generate_mock_sse",
+   "status": 200,
+   "ok": true,
+   "ms": 78.9,
+   "events": [
+    "stage",
+    "advice_chunk",
+    "advice_done",
+    "stage",
+    "planner_done",
+    "stage",
+    "retriever_done",
+    "stage",
+    "writer_chunk",
+    "writer_chunk",
+    "writer_chunk",
+    "writer_chunk"
+   ],
+   "sse_ms": 78.9,
+   "plan_days": 4
+  },
+  {
+   "step": "save_plan",
+   "status": 200,
+   "ok": true,
+   "ms": 3.1,
+   "plan_id": 4
+  },
+  {
+   "step": "list_plans",
+   "status": 200,
+   "ok": true,
+   "ms": 1.9,
+   "count": 1
+  },
+  {
+   "step": "get_plan",
+   "status": 200,
+   "ok": true,
+   "ms": 1.9
+  },
+  {
+   "step": "duplicate_submit_observation",
+   "status": 200,
+   "ok": true,
+   "ms": 4.6,
+   "idempotent": false,
+   "ids": [
+    5,
+    6
+   ]
+  },
+  {
+   "step": "log_write",
+   "status": 200,
+   "ok": true,
+   "ms": 1.7
+  },
+  {
+   "step": "log_read",
+   "status": 200,
+   "ok": true,
+   "ms": 2.1
+  },
+  {
+   "step": "delete_plan",
+   "status": 200,
+   "ok": true,
+   "ms": 2.0
+  }
+ ],
+ "all_ok": true
+}

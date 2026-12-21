@@ -1,0 +1,209 @@
+{
+ "base": "http://127.0.0.1:8511",
+ "flows": [
+  {
+   "viewport": "desktop",
+   "steps": [
+    {
+     "step": "goto",
+     "ok": true,
+     "ms": 98.0
+    },
+    {
+     "step": "guest_gate",
+     "ok": true,
+     "ms": 73.1
+    },
+    {
+     "step": "generate",
+     "ok": true,
+     "ms": 943.2
+    },
+    {
+     "step": "plan_rendered",
+     "ok": true,
+     "ms": 179.9
+    },
+    {
+     "step": "autosave_bar",
+     "ok": true,
+     "ms": 5.9
+    },
+    {
+     "step": "saved_tab",
+     "ok": true,
+     "ms": 382.6
+    },
+    {
+     "step": "saved_row",
+     "ok": true,
+     "ms": 24.8
+    },
+    {
+     "step": "open_saved",
+     "ok": true,
+     "ms": 908.7
+    },
+    {
+     "step": "opened_title",
+     "ok": true,
+     "ms": 25.6
+    },
+    {
+     "step": "saved_tab_again",
+     "ok": true,
+     "ms": 1442.4
+    },
+    {
+     "step": "settle",
+     "ok": true,
+     "ms": 802.9
+    },
+    {
+     "step": "menu_open",
+     "ok": true,
+     "ms": 32.9
+    },
+    {
+     "step": "delete_arm",
+     "ok": true,
+     "ms": 29.4
+    },
+    {
+     "step": "delete_confirm",
+     "ok": true,
+     "ms": 33.1
+    },
+    {
+     "step": "row_gone",
+     "ok": true,
+     "ms": 76.4
+    },
+    {
+     "step": "progress_tab",
+     "ok": true,
+     "ms": 30.6
+    },
+    {
+     "step": "progress_loaded",
+     "ok": true,
+     "ms": 183.2
+    },
+    {
+     "step": "diet_tab",
+     "ok": true,
+     "ms": 30.9
+    },
+    {
+     "step": "diet_loaded",
+     "ok": true,
+     "ms": 2.7
+    }
+   ],
+   "console_errors": [],
+   "all_ok": true
+  },
+  {
+   "viewport": "mobile",
+   "steps": [
+    {
+     "step": "goto",
+     "ok": true,
+     "ms": 25.7
+    },
+    {
+     "step": "guest_gate",
+     "ok": true,
+     "ms": 48.6
+    },
+    {
+     "step": "generate",
+     "ok": true,
+     "ms": 29.4
+    },
+    {
+     "step": "plan_rendered",
+     "ok": true,
+     "ms": 176.0
+    },
+    {
+     "step": "autosave_bar",
+     "ok": true,
+     "ms": 6.9
+    },
+    {
+     "step": "saved_tab",
+     "ok": true,
+     "ms": 1991.1
+    },
+    {
+     "step": "saved_row",
+     "ok": true,
+     "ms": 31.2
+    },
+    {
+     "step": "open_saved",
+     "ok": true,
+     "ms": 902.5
+    },
+    {
+     "step": "opened_title",
+     "ok": true,
+     "ms": 29.5
+    },
+    {
+     "step": "saved_tab_again",
+     "ok": true,
+     "ms": 1456.0
+    },
+    {
+     "step": "settle",
+     "ok": true,
+     "ms": 803.9
+    },
+    {
+     "step": "menu_open",
+     "ok": true,
+     "ms": 24.0
+    },
+    {
+     "step": "delete_arm",
+     "ok": true,
+     "ms": 34.2
+    },
+    {
+     "step": "delete_confirm",
+     "ok": true,
+     "ms": 32.1
+    },
+    {
+     "step": "row_gone",
+     "ok": true,
+     "ms": 77.8
+    },
+    {
+     "step": "progress_tab",
+     "ok": true,
+     "ms": 30.4
+    },
+    {
+     "step": "progress_loaded",
+     "ok": true,
+     "ms": 182.2
+    },
+    {
+     "step": "diet_tab",
+     "ok": true,
+     "ms": 30.5
+    },
+    {
+     "step": "diet_loaded",
+     "ok": true,
+     "ms": 1.9
+    }
+   ],
+   "console_errors": [],
+   "all_ok": true
+  }
+ ]
+}

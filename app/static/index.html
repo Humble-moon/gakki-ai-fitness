@@ -491,6 +491,7 @@ body {
 
 .sel-btn {
   width: 100%;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -625,63 +626,41 @@ body {
 
 /* ── Generate Button ── */
 .btn-generate {
-  min-height: 52px;
+  min-height: 48px;
   line-height: 1.2;
-  background: var(--accent-strong);
+  /* 移动优先按钮规范：48px/16px/600。白字压 #EA580C 仅 3.56（只够大字档），
+     压深到 --accent-ink #C2410C 得 5.18，16px 正文档过 AA。 */
+  background: var(--accent-ink);
   color: var(--on-accent);
   border: none;
-  padding: 14px 32px;
+  padding: 0 18px;
   font-family: var(--font-heading);
-  /* 19px 而不是 18px：WCAG 的「大字」档是 ≥18.66px 粗体，只有落进这一档，
-     白字压在 --accent-strong 上的 3.56 才够用（大字门槛 3.0）。18px 差
-     0.66px 掉回正文档，那里要 4.5，而这只橙拿不到——除非把它压暗到
-     #d54409，那又回到了被否掉的暗橙。这 1px 是「橙 + 白」成立的条件。 */
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: all 0.18s var(--ease-out);
-  text-transform: uppercase;
   position: relative;
   overflow: hidden;
   width: 100%;
-  /* 侧栏是「定高 + overflow:auto」的纵向 flex 容器。内容一旦超出视口，
-     flex 项默认会被压缩；而这个按钮带 overflow:hidden（那道扫光要裁剪），
-     自动最小尺寸因此失效、可以被一路压到 0——实测 57px 高塌成 32px，
-     内边距还是 16+16，于是文字被裁掉，主行动看起来像"被挡住了"。
-     它永远不该被压：宁可让侧栏滚，也不能让「生成计划」变矮。 */
+  /* 侧栏定高 flex 容器里主按钮不许被压缩（曾 57px 塌成 32px 裁字）。 */
   flex-shrink: 0;
 }
 
-.btn-generate::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.08) 50%, transparent 70%);
-  transform: translateX(-100%);
-  transition: transform 0.6s var(--ease-smooth);
-}
-
-.btn-generate:hover::before { transform: translateX(100%); }
-
 .btn-generate:hover {
-  background: var(--forge-ember);
-  box-shadow: 0 0 0 4px var(--forge-amber-dim), 0 8px 22px rgba(0,0,0,0.12);
-  transform: translateY(-2px);
+  background: #9a3412;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
 
-.btn-generate:active { transform: scale(0.97); transition: transform 0.1s; }
+.btn-generate:active { transform: scale(0.98); transition: transform 0.1s; }
 
 .btn-generate:disabled {
-  opacity: 0.55;
+  opacity: 0.4;
   cursor: wait;
   transform: none;
   box-shadow: none;
-  animation: btnPulse 1.6s ease-in-out infinite;
 }
-
-.btn-generate:disabled::before { display: none; }
 
 /* ── Secondary Button ──
    次级操作（刷新、载入演示数据等）。原来 hover 会变成 --cool-blue（蓝绿），
@@ -690,24 +669,26 @@ body {
 .btn-secondary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 44px;
   background: var(--bg-elevated);
-  color: var(--text-secondary);
-  border: 1px solid var(--steel-light);
-  padding: 8px 14px;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding: 0 16px;
   font-family: var(--font-body);
-  font-size: 14px;
-  letter-spacing: 0.5px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: all 0.18s var(--ease-out);
-  text-transform: uppercase;
 }
 
 .btn-secondary:hover {
-  border-color: var(--accent-ink);
-  color: var(--accent-ink);
-  background: var(--forge-amber-dim);
+  border-color: var(--steel-light);
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
 }
 
 /* 演示辅助操作（载入演示数据）。它和「保存本次训练」并排时看起来同等重要，
@@ -752,15 +733,7 @@ body {
   gap: 16px;
   align-items: stretch;
 }
-@media (max-width: 767px) {
-  .plan-result-grid { grid-template-columns: 1fr; gap: 12px; }
-  .plan-day-column { height: auto; }
-  .plan-day-body { padding: 12px 14px; }
-  .plan-ex-row { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 12px 0; }
-  .plan-ex-name { flex: 1 1 100%; font-size: 14px; }
-  .plan-ex-sets, .plan-ex-reps, .plan-ex-rest { flex: 0 0 auto; font-size: 12px; text-align: left; }
-  .plan-ex-notes { flex: 1 1 100%; line-height: 1.5; }
-}
+
 @media (min-width: 768px) and (max-width: 1200px) {
   .plan-result-grid { grid-template-columns: 1fr; }
 }
@@ -901,16 +874,15 @@ body {
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 10px 16px;
-  /* 高端化定稿：每屏只留一个主 CTA，日卡入口降为次级（白底橙字）。
-     覆盖 12-14 早间「同色」决策，见交付说明；橙字支白底 5.18 过 AA。 */
+  padding: 0 16px;
+  /* 次级块按钮：白底＋细边＋深色字（移动优先按钮规范）。 */
   background: var(--bg-elevated);
-  border: 1px solid var(--steel-light);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  color: var(--accent-ink);
+  color: var(--text-primary);
   font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
   letter-spacing: 0.3px;
   cursor: pointer;
   transition: all 0.18s var(--ease-out);
@@ -983,8 +955,8 @@ body {
   white-space: nowrap;
 }
 .workout-close {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 1px solid var(--steel-light);
@@ -1243,29 +1215,6 @@ body {
   to { opacity: 1; transform: none; }
 }
 
-@media (max-width: 767px) {
-  .plan-day-actions { padding: 0 14px 14px; }
-  .plan-start-btn { min-height: 46px; }
-  .workout-overlay { padding: 0; align-items: stretch; }
-  .workout-shell {
-    width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    border: none;
-    border-radius: 0;
-  }
-  .workout-header { padding: 14px 16px; gap: 12px; }
-  .workout-title { font-size: 16px; }
-  .workout-clock { font-size: 20px; }
-  .workout-close { width: 40px; height: 40px; }
-  .workout-progress { padding: 10px 16px 0; }
-  .workout-body { padding: 12px 16px; gap: 10px; }
-  /* 16px 是 iOS 不缩放输入框的门槛；触控区跟着放到 48px。 */
-  .workout-set-row { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; }
-  .workout-set-row input { font-size: 16px; min-height: 48px; }
-  .set-check { width: 44px; height: 44px; }
-  .workout-footer { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
-}
 
 /* ── 账号入口（侧栏左下角）── */
 .account-card {
@@ -1348,11 +1297,11 @@ body {
 }
 .profile-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 10px;
+  right: 10px;
   z-index: 2;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 1px solid rgba(0, 0, 0, 0.06);
@@ -1515,19 +1464,7 @@ body {
   color: var(--danger);
   background: rgba(220, 38, 38, 0.06);
 }
-@media (max-width: 767px) {
-  .profile-overlay { padding: 0; align-items: stretch; }
-  .profile-sheet {
-    width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    border: none;
-    border-radius: 0;
-  }
-  .profile-hero { padding: 34px 20px 20px; }
-  .profile-body { padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
-  .profile-row { min-height: 54px; }
-}
+
 
 /* ── Tabs: Industrial Gauge Style ── */
 .tabs {
@@ -1659,16 +1596,13 @@ body {
 .field-hint { margin: 4px 0 0; }
 .profile-state { display: inline-flex; align-items: center; align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--bg-deep); color: var(--text-secondary); font-size: 12px; }
 .profile-group-title { margin: 8px 0 0; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
-.btn-text { border: none; background: none; padding: 4px 6px; color: var(--accent-ink); font: 600 14px/1.4 var(--font-body); cursor: pointer; border-radius: 8px; transition: background 0.18s var(--ease-out); }
+.btn-text { border: none; background: none; min-height: 44px; padding: 0 12px; color: var(--accent-ink); font: 500 15px/1.4 var(--font-body); cursor: pointer; border-radius: var(--radius-sm); transition: background 0.18s var(--ease-out); }
 .btn-text:hover { background: var(--forge-amber-dim); }
 .field[data-unit] { position: relative; }
 .field[data-unit]::after { content: attr(data-unit); position: absolute; right: 12px; bottom: 11px; color: var(--text-muted); font-size: 12px; pointer-events: none; }
 .field[data-unit] input { padding-right: 40px; }
 .profile-editor textarea { width: 100%; min-height: 44px; padding: 8px 12px; background: var(--bg-deep); border: 1px solid var(--steel-light); border-radius: var(--radius-sm); color: var(--chalk); font: 400 14px/1.5 var(--font-body); resize: vertical; }
-/* 窄屏下标题和提示并排会互相挤，改为上下排列 */
-@media (max-width: 600px) {
-  .query-field-head { flex-direction: column; align-items: flex-start; gap: 3px; }
-}
+
 
 .query-input {
   width: 100%;
@@ -1929,55 +1863,12 @@ body {
 .qa-topic-list { margin-top: 12px; }
 .qa-safety-note { margin-top: 10px; }
 
-@media (max-width: 767px) {
-  .qa-header { flex-direction: column; gap: 8px; }
-  .qa-upload-chip { width: auto; min-height: 40px; }
-  .qa-upload-hint { display: none; }
-  /* 触屏没有 Shift 键，这条提示只会在手机上占位置。 */
-  .qa-keyboard-hint { display: none; }
-  .qa-send { width: 100%; }
-}
-@media (max-width: 375px) {
-  .workspace { padding-left: 12px; padding-right: 12px; }
-  .qa-header h2 { font-size: 20px; }
-  .qa-composer { padding: 12px; }
-  .qa-topic-list .eq-chip { width: 100%; text-align: left; }
-}
 
 @media (min-width: 768px) {
   .qa-chat { padding-left: 10px; padding-right: 10px; }
   .qa-composer { padding: 18px; }
 }
-@media (max-width: 767px) {
-  .qa-header {
-    flex-direction: column;
-    gap: 12px;
-  }
-  .qa-header-actions {
-    justify-content: space-between;
-  }
-  .qa-meta {
-    grid-template-columns: 1fr;
-  }
-  .qa-coach-context {
-    gap: 8px;
-  }
-  .qa-lead {
-    font-size: 16px;
-  }
-  .qa-composer-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .qa-composer-footer > button {
-    width: 100%;
-    min-height: 44px;
-  }
-  .chat-user-bubble,
-  .chat-ai-bubble {
-    max-width: 100%;
-  }
-}
+
 
 .chat-turn {
   margin-bottom: 20px;
@@ -2112,9 +2003,10 @@ body {
 }
 
 .eq-chip {
-  padding: 7px 14px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 0 16px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
   font-family: var(--font-body);
   cursor: pointer;
   border: 1px solid var(--steel);
@@ -2180,9 +2072,10 @@ body {
 }
 
 .iterate-chip {
-  padding: 7px 16px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 0 16px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
   font-family: var(--font-body);
   cursor: pointer;
   border: 1px solid var(--steel);
@@ -2589,13 +2482,6 @@ body {
   .tab-btn { padding: 10px 18px; font-size: 14px; white-space: nowrap; }
 }
 
-@media (max-width: 480px) {
-  .sidebar { padding: 20px 16px; gap: 14px; }
-  .main { padding: 16px 12px; }
-  .result-header { gap: 8px; }
-  .stat-pill { padding: 4px 12px; font-size: 12px; }
-  .exercise-row { grid-template-columns: 1fr 50px 50px 50px; gap: 6px; font-size: 12px; }
-}
 
 /* Task 2 visual foundation: constrained workspace, clear hierarchy, responsive profile. */
 .app-shell { min-height: 100vh; display: grid; grid-template-columns: 288px minmax(0, 1fr); }
@@ -2932,7 +2818,7 @@ body {
   margin: 0; color: var(--text-primary);
   font-family: var(--font-heading); font-size: 20px; font-weight: 700; letter-spacing: .3px;
 }
-.login-sub { margin: -6px 0 6px; color: var(--text-muted); font-size: 14px; line-height: 1.7; }
+.login-sub { margin: -6px 0 6px; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
 
 /* 两个同级按钮：登录（实心）与游客（描边）。高度一致，
    因为它们对这次演示是同等重要的两条路——游客入口尤其不能被做成小字链接，
@@ -2979,7 +2865,7 @@ body {
   flex: 1; height: 33px;
   display: inline-flex; align-items: center; justify-content: center;
   background: transparent; border: none; border-radius: 8px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-family: inherit; font-size: 14px; font-weight: 600;
   cursor: pointer;
   transition: background .16s var(--ease-out), color .16s var(--ease-out),
@@ -3000,7 +2886,7 @@ body {
 .login-note {
   margin: 2px 0 0; padding-top: 13px;
   border-top: 1px solid var(--border);
-  color: var(--text-muted); font-size: 12px; line-height: 1.65;
+  color: var(--text-secondary); font-size: 12px; line-height: 1.65;
 }
 
 /* 窄屏折成单列：品牌区收成紧凑页头，表单占满。
@@ -3122,13 +3008,7 @@ body {
   color: var(--accent-ink);
   font-weight: 700;
 }
-@media (max-width: 768px) {
-  .resume-banner { flex-wrap: wrap; }
-  /* × 长到 44px 命中区后，首行固定占位＝图标19＋间距11＋间距11＋×44＝85 */
-  .resume-banner-body { flex: 1 1 calc(100% - 85px); }
-  .resume-banner-close { order: 2; width: 44px; height: 44px; }
-  .resume-banner-go { order: 3; flex: 1 1 100%; min-height: 44px; }
-}
+
 .workspace, .sidebar { transition: none; }
 
 /* 已保存的计划 */
@@ -3163,9 +3043,16 @@ body {
 .saved-plans-head h3 { margin: 0 0 4px; color: var(--text-primary); font-family: var(--font-heading); font-size: 20px; letter-spacing: 0.3px; }
 .saved-plans-head p { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .saved-plans-list { display: flex; flex-direction: column; gap: 12px; }
-.saved-icon-btn { border: none; background: none; padding: 6px 8px; border-radius: 8px; color: var(--text-secondary); font-size: 14px; cursor: pointer; opacity: 0; transition: opacity 0.18s var(--ease-out), background 0.18s var(--ease-out); }
-.saved-plan-row:hover .saved-icon-btn, .saved-plan-row:focus-within .saved-icon-btn { opacity: 1; }
-.saved-icon-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+/* 列表卡操作：一个主操作＋⋯菜单（重命名/删除收进菜单）。
+   旧 ✎/✕ 依赖 hover 显现——移动端没有 hover，等于永远看不见。 */
+.row-menu { position: relative; flex: 0 0 auto; }
+.row-menu > summary { list-style: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 18px; cursor: pointer; }
+.row-menu > summary::-webkit-details-marker { display: none; }
+.row-menu > summary:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+.row-menu-pop { position: absolute; right: 0; top: 46px; z-index: 30; min-width: 132px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+.row-menu-item { border: none; background: none; min-height: 44px; padding: 0 12px; text-align: left; font: 500 14px/1.4 var(--font-body); color: var(--text-primary); border-radius: 8px; cursor: pointer; }
+.row-menu-item:hover { background: var(--bg-card-hover); }
+.row-menu-item.danger { color: var(--danger); }
 .saved-open { flex: 0 0 auto; }
 .saved-plans-list[hidden] { display: none; }
 .saved-plan-row {
@@ -3238,6 +3125,13 @@ a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accen
 
 .profile-editor { display: flex; }
 .profile-editor[hidden] { display: none; }
+/* 移动专用壳件：桌面一律隐藏（移动档在 mobile.css 里启用）。 */
+.mobile-topbar { display: none; }
+.drawer-backdrop { display: none; }
+.drawer-head, .drawer-foot { display: none; }
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border: none; background: transparent; border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer; }
+.icon-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+.icon-btn svg { width: 20px; height: 20px; }
 /* 「修改条件」一次性整组高光：单框描边变化太弱，曾被视为无响应。 */
 .profile-editor.is-flash { animation: ed-flash 1s 1; }
 @keyframes ed-flash { from { background: rgba(var(--accent-rgb), .10); } }
@@ -3250,36 +3144,8 @@ a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accen
 .feature-tabs { margin-bottom: 24px; }
 .feature-panel { min-width: 0; }
 .profile-toggle { display: none; }
-:where(a:any-link, button, input, select, textarea, summary, [role="tab"]):focus-visible { outline: 1.5px solid var(--focus-ring); outline-offset: 2px; }
-@media (max-width: 767px) {
-  .app-shell { grid-template-columns: 1fr; }
-  /* 窄屏是单列、整页滚，侧栏不该再自己固定高度与吸顶——
-     那会把档案卡死在一个视口里，下面的内容永远看不到。 */
-  .sidebar { position: static; height: auto; overflow-y: visible; }
-  .workspace { padding: 20px 16px 40px; }
-  .workspace-header { align-items: start; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-  .feature-tabs { order: -1; margin-bottom: 16px; }
-  .profile-panel { padding: 16px; gap: 12px; }
-  /* 窄屏下摘要卡恢复显示：这里表单是折叠的，它是唯一的概览与展开入口。 */
-  .profile-summary {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; padding: 12px 14px;
-    background: var(--bg-elevated); border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    color: var(--text-primary); font-size: 14px;
-  }
-  /* 这是展开训练档案的唯一入口，原来描边和卡片边框同色、又没禁换行，
-     「编辑资料」被折成两行。给足内边距、禁换行，描边提到能看见的一档。 */
-  .profile-toggle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; white-space: nowrap; min-height: 44px; padding: 8px 14px; background: var(--bg-card-hover); border: 1px solid var(--steel-light); border-radius: var(--radius-sm); color: var(--text-secondary); }
-  /* 所有档案字段现在都在 #profile-editor 里，所以折叠只需要这一个开关——
-     原先外面还散着三个 .field，得再靠 .sidebar > .field 单独收一遍，
-     两套机制容易不同步（展开后只出来一半）。 */
-  #profile-editor { display: none; }
-  #profile-editor.is-open { display: flex; }
-  /* 「生成计划」是主行动，不跟「编辑资料」绑在一起——手机上想生成计划
-     得先点开编辑资料才看得到按钮，等于把主入口藏起来。它在 .profile-fields
-     外面，所以天然常驻，不需要额外规则。 */
-}
+:where(a:any-link, button, input, select, textarea, summary, [role="tab"]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
@@ -3299,49 +3165,6 @@ a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accen
   .set-check { width: 44px; height: 44px; }
 }
 
-@media (max-width: 767px) {
-  .main { min-width: 0; }
-  .workspace-header h1 { font-size: 28px; }
-  /* 五个入口在窄屏一行放不下：实测 359px 视口需要 516px，溢出 189px。
-     原来靠横向滚动 + 隐藏滚动条兜底，结果是「训练日志」「训练分析」
-     两个标签完全在屏幕外，而且没有任何提示说右边还有内容——用户根本
-     不知道它们存在。改成自动换行网格：入口全部直接可见，不再依赖
-     "发现式滚动"。列宽 minmax(96px,1fr) 保证在 320px 窄机上也不会挤爆。 */
-  /* 换行成网格后，分段控件轨道保持完整一条；选中态由 .tab-btn.active 的
-     白色浮起块统一表达，桌面端和移动端同一套，不必各写一份。 */
-  .feature-tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-    gap: 4px;
-    overflow: visible;
-  }
-  .tab-btn { min-height: 44px; padding: 8px 6px; font-size: 12px; letter-spacing: 0.5px; gap: 5px; }
-  .tab-icon { width: 15px; height: 15px; }
-  .plan-result-grid { grid-template-columns: 1fr; }
-  .plan-day-header { padding: 12px 14px; }
-  .plan-day-body { padding: 8px 14px 12px; }
-  .plan-ex-heading { display: none; }
-  .plan-ex-row {
-    display: grid;
-    /* 每一行都是**独立的 grid 容器**，所以 auto 列会按本行内容宽度各自解算：
-       「4 组」和「12 组」宽度不同，后面的「次数」「休息」就跟着左右漂，
-       纵向看不成一列。改成按比例分列——同一容器宽度下解算结果一致，
-       各行的列边界才能对齐。第三列给宽一点容纳「休息 120 秒」。 */
-    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.25fr);
-    gap: 6px 10px;
-    padding: 12px 0;
-    align-items: baseline;
-  }
-  .plan-ex-name { grid-column: 1 / -1; font-size: 14px; line-height: 1.4; }
-  .plan-ex-sets, .plan-ex-reps, .plan-ex-rest { font-size: 12px; white-space: nowrap; text-align: left; }
-  .plan-ex-notes { grid-column: 1 / -1; font-size: 12px; line-height: 1.55; color: var(--chalk-dim); }
-  .file-upload-area { min-height: 44px; }
-  .query-input { min-height: 96px; }
-  .btn-secondary, .tag, .eq-chip, .iterate-chip { min-height: 44px; }
-  .btn-generate { min-height: 48px; }
-  .result-header { align-items: stretch; }
-  .stat-pill { min-height: 36px; }
-}
 
 @media (min-width: 768px) and (max-width: 1200px) {
   .workspace { padding-left: 28px; padding-right: 28px; }
@@ -3562,15 +3385,6 @@ a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accen
 }
 .log-month-count { font-size: 12px; color: var(--chalk-faint); }
 
-@media (max-width: 600px) {
-  .log-item-summary {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 12px;
-  }
-  .lh-date { grid-column: 1; }
-  .lh-volume { grid-column: 2; }
-  .lh-body { grid-column: 1 / -1; white-space: normal; }
-}
 
 .progress-stats {
   display: grid;
@@ -3907,10 +3721,10 @@ a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accen
 .memory-item.is-stale .memory-time { color: var(--warn); }
 .memory-del {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 26px;
-  height: 26px;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3987,14 +3801,6 @@ a:any-link:hover { background: var(--forge-amber-dim); border-color: var(--accen
   text-wrap: pretty;
 }
 
-@media (max-width: 767px) {
-  .log-entry-row { grid-template-columns: 1fr 1fr; }
-  .log-entry-row .field:first-child { grid-column: 1 / -1; }
-  .chart-box { height: 240px; }
-  /* 窄屏下日期与内容并排会挤成两行，改为纵向堆叠 */
-  .log-history-item { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .log-history-item .lh-body { text-align: left; }
-}
 
 /* ============================================================
    计划可解释性面板
@@ -4128,7 +3934,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   transition: border-color .15s var(--ease-out), color .15s var(--ease-out);
 }
 .diet-recent-chip:hover { border-color: var(--accent-orange); color: var(--accent-ink); }
-@media (max-width: 768px) { .diet-recent-chip { min-height: 44px; } }
+
 .diet-notes-input { min-height: 64px; }
 .diet-result { margin-top: 20px; display: grid; gap: 16px; }
 .diet-plan-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -4204,75 +4010,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: rgba(var(--warn-rgb), 0.10); color: var(--warn);
 }
 .diet-history-remove { flex: 0 0 auto; }
-@media (max-width: 767px) {
-  .diet-pref-grid { grid-template-columns: 1fr; }
-  .diet-subtabs { overflow-x: auto; }
-  .diet-subtabs .tab-btn { white-space: nowrap; }
-  .diet-food-head, .diet-food-row { grid-template-columns: minmax(0, 1.4fr) 60px 70px; }
-  .diet-food-macros, .diet-food-head .diet-col-macros { display: none; }
-  .diet-shopping ul { columns: 1; }
-  .diet-log-food-row { grid-template-columns: minmax(0, 1fr) 80px 44px; }
-  .diet-custom-toggle { grid-column: 1 / -1; }
-}
 
-/* ═══════════════ 移动端适配（≤768px，375 基准）═══════════════
-   只动布局与交互，不碰数据/接口/状态。核心问题：堆叠侧栏 + 换行页签 +
-   完整工作台标题把整个首屏吃满，功能内容全在折叠线外。这里把壳压缩成
-   「紧凑档案条 + 两行页签 + 单行标题」，让饮食/训练/首页的内容进首屏。
-   断点取 768（含），并补齐 767 旧规则在 768 处不生效的档案折叠逻辑。 */
-@media (max-width: 768px) {
-  .app-shell { grid-template-columns: 1fr; }
-  .sidebar {
-    position: static; height: auto; overflow-y: visible;
-    padding: 12px 14px 10px; gap: 10px;
-    border-right: none; border-bottom: 1px solid var(--steel);
-  }
-  .logo-block { margin-bottom: 0; }
-  .logo { font-size: 20px; }
-  .logo-sub { display: none; }                 /* 品牌副标题移动端冗余 */
-  .profile-panel { padding: 0; gap: 8px; }
-  /* 768 处旧 767 规则不生效，档案折叠/摘要需在此补齐，否则摘要消失 */
-  .profile-summary {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 8px 12px; font-size: 12px;
-    background: var(--bg-elevated); border: 1px solid var(--border);
-    border-radius: var(--radius-md); color: var(--text-primary);
-  }
-  .profile-toggle { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; font-size: 12px; white-space: nowrap; }
-  #profile-editor { display: none; }
-  #profile-editor.is-open { display: flex; }
-  /* 19px 粗体＝WCAG 大字档：白字压亮橙 3.56 只有在这一档才合规（见令牌注释） */
-  #btn-generate { min-height: 48px; padding: 10px 12px; font-size: 20px; }
-  .account-block { margin-top: 0; }
-  .account-card { padding: 6px 8px; gap: 8px; }
-  .account-avatar { width: 30px; height: 30px; }
-  .account-hint { display: none; }             /* 账号行只留名字，省一行 */
-  .main { padding: 0; min-width: 0; }
-  .workspace { padding: 14px 12px 36px; }
-  .workspace-header {
-    flex-direction: row; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 10px;
-  }
-  .workspace-header p { display: none; }       /* eyebrow+描述移动端冗余 */
-  .workspace-header h1 { font-size: 20px; }
-  .session-badge { display: none; }
-  /* 页签 4 列两行：7 入口全可见、无孤儿行，比 3 列三行省约 50px 首屏高度 */
-  .feature-tabs {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px; overflow: visible; margin-bottom: 12px;
-  }
-  .feature-tabs .tab-btn { min-height: 44px; padding: 6px 2px; font-size: 12px; letter-spacing: 0; gap: 4px; }
-  .feature-tabs .tab-icon { width: 14px; height: 14px; }
-}
-
-/* 375 基准微调：食物行/记录行再收一档，保证克数与热量列不挤爆 */
-@media (max-width: 375px) {
-  .workspace { padding: 12px 10px 32px; }
-  .feature-tabs .tab-btn { font-size: 12px; gap: 3px; }
-  .diet-food-head, .diet-food-row { grid-template-columns: minmax(0, 1.3fr) 52px 62px; gap: 6px; font-size: 12px; }
-  .diet-log-food-row { grid-template-columns: minmax(0, 1fr) 64px 44px; }
-  .stat-pill { padding: 4px 10px; font-size: 12px; }
-}
 
 /* ═══════════════ 饮食记录重做 ═══════════════
    今日汇总置顶（大数字焦点）／单条记录可折叠／新增走底部抽屉。
@@ -4390,10 +4128,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: var(--steel-light); font-size: 14px; line-height: 1; cursor: pointer;
 }
 .undo-bar-close:hover { background: rgba(255, 255, 255, .12); color: var(--bg-deep); }
-@media (max-width: 768px) {
-  .undo-bar { left: 12px; right: 12px; max-width: none; transform: translateY(10px); }
-  .undo-bar.is-open { transform: translateY(0); }
-}
+
 @media (prefers-reduced-motion: reduce) { .undo-bar { transition: none; } }
 
 /* 自绘确认框：替代原生 confirm（打断整页、无法统一样式、部分浏览器还显示域名）。
@@ -4428,7 +4163,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   transition: border-color .15s var(--ease-out), color .15s var(--ease-out);
 }
 .diet-anchor-chip:hover { border-color: var(--accent-orange); color: var(--accent-ink); }
-@media (max-width: 768px) { .diet-anchor-chip { min-height: 44px; } }
+
 
 /* ═══════════════ 全局视觉升级（步骤三）═══════════════
    不引新栈：单文件 vanilla + 契约测试钉死结构 + 3G 首屏 ≤3s，引 React/
@@ -4510,27 +4245,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .plan-cancel-btn { flex: 0 0 auto; align-self: flex-start; margin: 0 0 10px; }
 .plan-restored-hint { margin: 0 0 12px; }
 
-/* 移动端食物行：× 回到首行第三列。auto-placement 下跨行的「手动估算」
-   会把 × 甩到第三行落单，浪费一整行高度且不像一组控件。 */
-@media (max-width: 768px) {
-  .diet-log-food-row input[data-key="name"] { grid-column: 1; grid-row: 1; }
-  .diet-log-food-row input[data-key="grams"] { grid-column: 2; grid-row: 1; }
-  .diet-log-food-row .log-entry-remove { grid-column: 3; grid-row: 1; }
-  .diet-custom-toggle { grid-column: 1 / -1; grid-row: 2; }
-  .diet-custom-fields { grid-column: 1 / -1; grid-row: 3; }
-  /* 触摸命中区：× 视觉仍是裸图标，盒子长到 44px；餐次 chips、手动估算
-     开关与抽屉输入框同档。桌面鼠标保持紧凑，不受影响。 */
-  .log-entry-remove { width: 44px; height: 44px; }
-  .diet-chip { min-height: 44px; }
-  .diet-custom-toggle { min-height: 44px; }
-  .diet-log-food-row input[type="text"],
-  .diet-log-food-row input[type="number"],
-  .diet-custom-fields input,
-  #diet-log-date, #diet-log-notes { min-height: 44px; }
-}
-@media (max-width: 375px) {
-  .diet-log-food-row .log-entry-remove { width: 44px; height: 44px; font-size: 16px; }
-}
 
 /* ═══════════════ 质感签名（大胆版）═══════════════
    用户裁决放宽「纯装饰/每页≤3」；两条硬线保留：不引重型库、3G 首屏≤3s。
@@ -4651,13 +4365,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .diet-today-donut .dn-f { stroke: var(--warn); }
 .diet-today-donut .dn-bg { stroke: var(--border); }
 
-/* 移动端静态降级：装饰层不跑动画，颗粒/聚光关闭，避免低端机 paint 抖动 */
-@media (max-width: 768px) {
-  .ambient { animation: none; inset: 0; background: radial-gradient(60% 40% at 50% 0%, rgba(var(--accent-rgb), .06), transparent 70%); }
-  .spotlight, .grain-layer { display: none; }
-  .brand-marquee-track { animation: none; }
-  .login-brand .logo { animation: none; background-position: 0 0, 130% 0; }
-}
 
 [data-coach] { display: inline-block; min-width: 44px; min-height: 44px; }
 .feature-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
@@ -4680,10 +4387,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .plan-desk .query-input { min-height: 72px; height: 84px; margin: 4px 0 10px; }
 .query-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .query-field-head .eq-chip { border: none; background: none; padding: 4px 6px; border-radius: 8px; color: var(--accent-ink); font: 600 14px/1.4 var(--font-body); }
-@media (max-width: 600px) {
-  .plan-desk .query-field-head { flex-direction: row; align-items: center; justify-content: space-between; }
-  #panel-diet-generate .query-field-head { align-items: flex-start; }
-}
+
 .plan-desk .btn-generate { margin: 0; }
 .desk-examples summary { cursor: pointer; padding-top: 12px; font-size: 14px; color: var(--text-secondary); }
 .desk-examples .example-queries { margin-top: 6px; animation: none; }
@@ -4693,22 +4397,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .plan-desk { padding-block: 16px; }
   .plan-conditions { margin-block: 8px; padding-block: 8px; }
 }
-@media (max-width: 768px) {
-  .sidebar.profile-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 6px 12px; }
-  .profile-panel .logo-block { display: none; }
-  .login-brand-headline, .login-brand .brand-marquee { display: none; }
-  .profile-panel .profile-summary { padding: 0; background: transparent; border: 0; justify-content: start; gap: 8px; }
-  .profile-panel .profile-fields { grid-column: 1 / -1; grid-row: 2; }
-  .profile-panel .account-block { grid-column: 2; grid-row: 1; }
-  .profile-panel .profile-toggle { border: 1px solid var(--steel-light); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-secondary); }
-  .feature-tabs > .tab-btn { font-size: 12px; }
-  #coach-trio { min-height: 32px; gap: 4px; }
-  /* 窄屏横排会把文案列挤成三四行折行：桌头改竖排，三人团一行、文案整宽。 */
-  .plan-desk .desk-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .desk-head { gap: 12px; }
-}
+
 
 </style>
+<link rel="stylesheet" href="/static/mobile.css" media="(max-width: 767px)">
 </head>
 <body>
 
@@ -4815,18 +4507,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   </div>
 </div>
 
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
 <div class="app app-shell" id="app-shell" hidden>
 
   <!-- ═══════════════ SIDEBAR ═══════════════ -->
   <aside class="sidebar profile-panel">
+    <div class="drawer-head">
+      <h2>训练档案</h2>
+      <button class="drawer-close" type="button" onclick="closeProfileDrawer()" aria-label="关闭">×</button>
+    </div>
     <div class="logo-block">
       <div class="logo">IRON<span class="logo-accent">MIND</span></div>
       <div class="logo-sub">AI Fitness Coach</div>
-    </div>
-
-    <div class="profile-summary" id="profile-summary">
-      <strong>训练档案</strong>
-      <button class="profile-toggle" type="button" aria-expanded="false" aria-controls="profile-editor" onclick="toggleProfileEditor(this)">编辑资料</button>
     </div>
 
     <!-- 档案区。原先这些字段散在侧栏里当直接子元素，于是组内是 16px 间距、
@@ -4973,10 +4665,26 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         <span class="account-more" aria-hidden="true">⋯</span>
       </button>
     </div>
+    <div class="drawer-foot">
+      <button class="btn-secondary" type="button" onclick="closeProfileDrawer()">完成</button>
+    </div>
   </aside>
 
   <!-- ═══════════════ MAIN ═══════════════ -->
   <main class="main workspace">
+    <!-- 移动顶栏：品牌＋个人中心入口（桌面隐藏，桌面品牌在侧栏）。 -->
+    <header class="mobile-topbar">
+      <span class="logo">IRON<span class="logo-accent">MIND</span></span>
+      <button class="icon-btn" type="button" onclick="openProfile()" aria-label="个人中心">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+      </button>
+    </header>
+    <!-- 档案摘要条：关键值 chips＋抽屉入口（桌面隐藏）。 -->
+    <div class="profile-summary" id="profile-summary">
+      <strong>训练档案</strong>
+      <span class="profile-summary-caps" id="profile-summary-caps"></span>
+      <button class="profile-toggle" type="button" aria-expanded="false" aria-controls="profile-editor" onclick="toggleProfileEditor(this)">编辑资料</button>
+    </div>
     <header class="workspace-header">
       <div>
         <h1>训练工作台</h1>
@@ -5515,17 +5223,49 @@ function updateProfileSummary() {
   const eq = profile.available_equipment;
   const equipment = !equipmentConfirmed ? '器械待确认' : (eq.length ? eq.slice(0, 3).join('/') + (eq.length > 3 ? ` 等 ${eq.length} 项` : '') : '无器械');
   summary.replaceChildren(...[profile.goal, `每周 ${profile.days_per_week} 天`, ...getTags('scene-tags'), equipment].map(c => el('span', 'condition-cap', c)));
+  const capsBox = document.getElementById('profile-summary-caps');
+  if (capsBox) capsBox.replaceChildren(...[profile.goal, `每周 ${profile.days_per_week} 天`, ...getTags('scene-tags')].map(c => el('span', 'condition-cap', c)));
   document.getElementById('profile-source').textContent = profileEdits.size ? '含本次修改' : (profileSaved.size ? '已保存档案' : '示例档案');
   renderQaCoachContext();
 }
 
 function toggleProfileEditor(button) {
-  const editor = document.getElementById(button.getAttribute("aria-controls"));
-  const open = button.getAttribute("aria-expanded") === "true";
-  editor.classList.toggle("is-open", !open);
-  button.setAttribute("aria-expanded", String(!open));
-  if (!open) editor.querySelector("input, select, textarea")?.focus();
+  if (button.getAttribute("aria-expanded") === "true") closeProfileDrawer();
+  else openProfileDrawer();
 }
+
+// 移动端档案＝右抽屉（mobile.css 把 .sidebar 变成 fixed 面板）；
+// 桌面侧栏常驻，这两个函数只在窄屏被入口调用。
+function openProfileDrawer() {
+  const sb = document.querySelector('.sidebar');
+  const bd = document.getElementById('drawer-backdrop');
+  if (!sb) return;
+  sb.classList.add('is-drawer-open');
+  if (bd) bd.hidden = false;
+  document.querySelector('.profile-toggle')?.setAttribute('aria-expanded', 'true');
+  document.body.style.overflow = 'hidden';
+  sb.querySelector('input, select, textarea')?.focus({ preventScroll: true });
+}
+
+function closeProfileDrawer() {
+  const sb = document.querySelector('.sidebar');
+  const bd = document.getElementById('drawer-backdrop');
+  if (!sb) return;
+  sb.classList.remove('is-drawer-open');
+  if (bd) bd.hidden = true;
+  document.querySelector('.profile-toggle')?.setAttribute('aria-expanded', 'false');
+  // 个人中心浮层还开着时不能把滚动锁解掉
+  document.body.style.overflow = document.getElementById('profile-overlay')?.hidden ? '' : 'hidden';
+}
+
+document.getElementById('drawer-backdrop')?.addEventListener('click', closeProfileDrawer);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.querySelector('.sidebar.is-drawer-open')) closeProfileDrawer();
+});
+document.addEventListener('click', e => {
+  // ⋯菜单点外面收起（动作说明的展开由渲染器自带 is-expandable 逻辑负责）
+  if (!e.target.closest('.row-menu')) document.querySelectorAll('.row-menu[open]').forEach(d => { d.open = false; });
+});
 
 function editPlanConditions() {
   const editor = document.getElementById('profile-editor');
@@ -6333,11 +6073,17 @@ async function loadSavedPlans() {
       row.appendChild(info);
       const open = el('button', 'btn-secondary saved-open', '查看');
       open.type = 'button'; open.onclick = () => openSavedPlan(p.plan_id);
-      const rename = el('button', 'saved-icon-btn', '✎'); rename.setAttribute('aria-label', '重命名'); rename.title = '重命名';
-      rename.type = 'button'; rename.onclick = () => startRenamePlan(row, info, p);
-      const del = el('button', 'saved-icon-btn', '✕'); del.setAttribute('aria-label', '删除'); del.title = '删除';
-      del.type = 'button'; confirmableDelete(del, () => deleteSavedPlan(p.plan_id));
-      row.appendChild(open); row.appendChild(rename); row.appendChild(del);
+      // 一主操作＋⋯菜单：重命名/删除收进菜单，移动端不依赖 hover 显现。
+      const menu = document.createElement('details'); menu.className = 'row-menu';
+      const sum = document.createElement('summary'); sum.textContent = '⋯'; sum.setAttribute('aria-label', '更多操作');
+      menu.appendChild(sum);
+      const pop = el('div', 'row-menu-pop', '');
+      const rename = el('button', 'row-menu-item', '重命名'); rename.type = 'button';
+      rename.onclick = () => { menu.open = false; startRenamePlan(row, info, p); };
+      const del = el('button', 'row-menu-item danger', '删除'); del.type = 'button';
+      confirmableDelete(del, () => deleteSavedPlan(p.plan_id));
+      pop.appendChild(rename); pop.appendChild(del); menu.appendChild(pop);
+      row.appendChild(open); row.appendChild(menu);
       list.appendChild(row);
     });
     if (plans.length >= SAVED_PLANS_LIMIT) {
@@ -12417,6 +12163,17 @@ window.addEventListener('load', () => {
       const s = document.createElement('script');
       s.textContent = code;
       document.body.appendChild(s);
+    }).catch(() => {});
+    fetch('/static/flourish.css').then((r) => r.text()).then((css) => {
+      const st = document.createElement('style');
+      st.textContent = css;
+      document.head.appendChild(st);
+      return fetch('/static/flourish.js').then((r) => r.text());
+    }).then((code) => {
+      const s = document.createElement('script');
+      s.textContent = code;
+      document.body.appendChild(s);
+      document.documentElement.classList.add('im-flourish');
     }).catch(() => {});
   }, 300);
 });

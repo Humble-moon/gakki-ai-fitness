@@ -36,3 +36,7 @@ eval/qa_path_compare.json
 
 # 头像按身份摘要落盘，属于运行数据
 data/avatars/
+
+# 隔离压测一次性口令与本地设计工具产物，不入库
+tests/perf/isolated.env
+.impeccable/

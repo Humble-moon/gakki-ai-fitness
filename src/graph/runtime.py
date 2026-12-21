@@ -40,7 +40,10 @@ def _make_checkpointer(db_path: str = DEFAULT_DB_PATH):
         return _make_postgres_checkpointer()
     from langgraph.checkpoint.sqlite import SqliteSaver
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path, check_same_thread=False)
+    conn = sqlite3.connect(db_path, check_same_thread=False, timeout=10)
+    # 多 worker 共享同一文件：WAL＋busy 等待才允许多进程写（perf P1 配套）
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     saver = SqliteSaver(conn)
     saver.setup()  # idempotent table creation
     return saver

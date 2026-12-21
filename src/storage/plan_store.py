@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from src.storage.pg import PGClient
 
@@ -23,6 +23,9 @@ MAX_OWNER_KEY_LEN = 64
 
 # 单次列表返回条数上限
 MAX_PLANS_PER_QUERY = 100
+
+#: 重复提交去重窗（秒）
+DEDUP_WINDOW_S = 60
 
 #: 计划正文里不该进库的字段：它们是本次运行的中间产物，不是计划的定义。
 #: 存下来会让历史记录里混入过期的解释块与内部标志。
@@ -109,6 +112,26 @@ class PlanStore:
         owner = (owner_key or "")[:MAX_OWNER_KEY_LEN]
         if not owner:
             return None
+
+        # 幂等去重窗（perf P2-2）：同 owner 60s 内完全相同的计划正文返回
+        # 既有 id，网络重试/双击不再产生重复历史。不动 schema。
+        cutoff = datetime.utcnow() - timedelta(seconds=DEDUP_WINDOW_S)
+        with self.db.transaction() as tx:
+            recent = tx.fetch_all(
+                """SELECT id, plan_data FROM training_plans
+                   WHERE owner_key = :ok AND created_at > :cut
+                   ORDER BY id DESC LIMIT 3""",
+                {"ok": owner, "cut": cutoff},
+            )
+            for row in recent:
+                try:
+                    # PG JSON 列经 SQLAlchemy 可能已反序列化为 dict
+                    stored = (row.plan_data if isinstance(row.plan_data, dict)
+                              else json.loads(row.plan_data))
+                    if stored == clean:
+                        return int(row.id)
+                except (ValueError, TypeError):
+                    continue
 
         with self.db.transaction() as tx:
             row = tx.fetch_one(

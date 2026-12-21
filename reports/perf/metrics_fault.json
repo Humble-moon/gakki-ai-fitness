@@ -1,0 +1,66 @@
+{
+ "phases": [
+  {
+   "phase": "mock_slow_3s",
+   "runs": [
+    {
+     "ms": 30892.4,
+     "status": 200,
+     "ok": true,
+     "error_event": false
+    },
+    {
+     "ms": 27187.6,
+     "status": 200,
+     "ok": true,
+     "error_event": false
+    }
+   ]
+  },
+  {
+   "phase": "mock_429",
+   "runs": [
+    {
+     "ms": 3032.3,
+     "status": 200,
+     "ok": false,
+     "error_event": true
+    },
+    {
+     "ms": 3029.8,
+     "status": 200,
+     "ok": false,
+     "error_event": true
+    }
+   ]
+  },
+  {
+   "phase": "pg_pause_8s",
+   "before": {
+    "n": 1000,
+    "error_rate": 0.0,
+    "p95_ms": 15.5
+   },
+   "during": {
+    "n": 10,
+    "error_rate": 1.0,
+    "p95_ms": 6012.8
+   },
+   "after": {
+    "n": 1675,
+    "error_rate": 0.0,
+    "p95_ms": 11.6
+   }
+  },
+  {
+   "phase": "app_restart",
+   "health_ready_ms": 6665.7,
+   "during_restart_errors": 0,
+   "after": {
+    "n": 358,
+    "error_rate": 0.0,
+    "p95_ms": 49.2
+   }
+  }
+ ]
+}

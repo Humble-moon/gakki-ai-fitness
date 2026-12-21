@@ -173,6 +173,26 @@ class AdminAuthMiddleware:
         })
 
 
+def _rate_key(scope) -> str:
+    """限流计数键：身份优先、IP 兜底（perf P3-1）。
+
+    NAT 后多用户共享 IP 时按各自 athlete_key/会话计数，互不挤占；
+    匿名请求仍按 IP。body 内才带身份写操作暂按 IP（成本闸门另兜底）。
+    """
+    from urllib.parse import parse_qs
+    qs = parse_qs(scope.get("query_string") or b"")
+    key = (qs.get(b"athlete_key") or [b""])[0].decode()[:64]
+    if key:
+        return f"id:{key}"
+    headers = dict(scope.get("headers") or [])
+    cookie = headers.get(b"cookie", b"").decode()
+    for part in cookie.split(";"):
+        name, _, val = part.strip().partition("=")
+        if name in ("session", "session_id") and val:
+            return f"sess:{val[:64]}"
+    return _client_ip(scope)
+
+
 class RateLimitMiddleware:
     """Per-client-IP sliding window rate limiter.
 
@@ -222,7 +242,7 @@ class RateLimitMiddleware:
         if scope["type"] != "http" or scope["path"].startswith(self.exempt_prefixes):
             await self.app(scope, receive, send)
             return
-        allowed, retry_after = self._allow(_client_ip(scope))
+        allowed, retry_after = self._allow(_rate_key(scope))
         if not allowed:
             await _json_response(send, 429, {
                 "error": "rate_limited",

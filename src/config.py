@@ -113,6 +113,14 @@ POSTGRES_DB = os.getenv("POSTGRES_DB", "fitness_assistant")      # 数据库名�
 # 拼接 SQLAlchemy 连接字符串
 # 格式：postgresql://用户名:密码@主机:端口/数据库名
 DATABASE_URL = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+# DB 故障快速失败：连接 3s、单语句 5s 上限（perf P2-5）。seed/迁移的批量语句
+# 均为短 INSERT/DDL，不受影响；长任务脚本可自行 SET statement_timeout 豁免。
+PG_CONNECT_TIMEOUT_S = int(os.getenv("PG_CONNECT_TIMEOUT_S", "3"))
+PG_STATEMENT_TIMEOUT_MS = int(os.getenv("PG_STATEMENT_TIMEOUT_MS", "5000"))
+# 客户端查询 deadline 毫秒；0＝关闭线程池包装（kill-switch，直连同步执行）
+# 默认 0＝关闭：线程池包装在 HTTP 并发下实测吞吐减半（216→~65 RPS，
+# 线程交接＋调度开销），容量优先；需要冻结 DB 快速失败的环境显式开启。
+PG_CLIENT_DEADLINE_MS = int(os.getenv("PG_CLIENT_DEADLINE_MS", "0"))
 
 # ============================================================
 # Neo4j 图数据库配置

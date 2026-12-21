@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from pgvector.sqlalchemy import Vector
 from src.config import DATABASE_URL, EMBEDDING_DIM
+from src import config
 from datetime import datetime
 
 
@@ -502,7 +503,11 @@ class DietLog(Base):
 # 数据库引擎和会话工厂
 # ============================================================
 # create_engine 创建全局唯一的数据库连接引擎，管理连接池
-engine = create_engine(DATABASE_URL)
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"connect_timeout": config.PG_CONNECT_TIMEOUT_S,
+                  "options": f"-c statement_timeout={config.PG_STATEMENT_TIMEOUT_MS}"},
+)
 
 # sessionmaker 创建 Session 工厂函数，每次调用 SessionLocal() 获得一个新的数据库会话
 # PGClient.get_session() 就是通过这个工厂获取 ORM session
@@ -547,3 +552,8 @@ def init_db():
 
     # 第 2 步：创建所有表结构
     Base.metadata.create_all(engine)
+    # 第 3 步：ORM 建表不写 alembic 版本戳，会让随后启动迁移重跑 initial
+    # schema 并与既有表冲突挂起（perf P2-1）。建表后 stamp 到 head 闭环。
+    if engine.dialect.name == "postgresql":
+        from src.db_migrate import stamp_head
+        stamp_head()

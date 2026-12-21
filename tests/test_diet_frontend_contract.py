@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 HTML = Path("app/static/index.html").read_text(encoding="utf-8")
+MOBILE = Path("app/static/mobile.css").read_text(encoding="utf-8")
 
 DIET_BLOCK_START = "// ═══════════════ 饮食计划 / 饮食记录 / 摄入统计 ═══════════════"
 
@@ -349,7 +350,7 @@ class TestVisualUpgradeStep3:
         assert 'animation: ringPulse' not in HTML
 
     def test_mobile_food_row_remove_stays_on_first_row(self):
-        assert '.diet-log-food-row .log-entry-remove { grid-column: 3; grid-row: 1; }' in HTML
+        assert '.diet-log-food-row .log-entry-remove { grid-column: 3; grid-row: 1; }' in MOBILE
 
     def test_webfont_deferred_until_after_load(self):
         # 解析期不得发现字体 stylesheet：css2 ~121KB 会与 HTML 抢 3G 带宽
@@ -392,9 +393,9 @@ class TestMotionSignature:
         assert 'filter: url(#metallic-shine)' in HTML
 
     def test_decor_layers_degrade_on_mobile(self):
-        assert '.ambient { animation: none;' in HTML
-        assert '.spotlight, .grain-layer { display: none; }' in HTML
-        assert '.brand-marquee-track { animation: none; }' in HTML
+        assert '.ambient { animation: none;' in MOBILE
+        assert '.spotlight, .grain-layer { display: none; }' in MOBILE
+        assert '.brand-marquee-track { animation: none; }' in MOBILE
 
     def test_brand_sweep_is_one_shot(self):
         assert 'animation: forge-sweep 1.8s var(--ease-out) .25s 1 forwards;' in HTML

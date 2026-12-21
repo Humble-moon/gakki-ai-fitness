@@ -21,6 +21,7 @@ API 端点总览：
 """
 import json
 import logging
+import os
 import hashlib
 import re
 import sys
@@ -2442,4 +2443,5 @@ if __name__ == "__main__":
     import uvicorn
     # host="0.0.0.0": 监听所有网络接口，允许外部访问
     # port=8503: 应用端口
-    uvicorn.run(app, host="0.0.0.0", port=8503)
+    uvicorn.run(app, host="0.0.0.0", port=8503,
+                workers=int(os.getenv("UVICORN_WORKERS", "1")))

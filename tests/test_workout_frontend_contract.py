@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 HTML = Path("app/static/index.html").read_text(encoding="utf-8")
+MOBILE = Path("app/static/mobile.css").read_text(encoding="utf-8")
 
 WORKOUT_BLOCK_START = "let workoutState = null;"
 WORKOUT_BLOCK_END = "function formatLogDate("
@@ -276,14 +277,17 @@ class TestMobileReachability:
         assert ":where(button, [role=\"tab\"], #file-upload-area) { min-height: 44px; }" not in HTML
 
     def test_named_overrides_raised_to_44(self):
-        assert ".profile-toggle { min-height: 44px;" in HTML
-        assert ".resume-banner-go { order: 3; flex: 1 1 100%; min-height: 44px; }" in HTML
-        assert ".resume-banner-close { order: 2; width: 44px; height: 44px; }" in HTML
-        assert ".set-check { width: 44px; height: 44px; }" in HTML
-        assert ".diet-chip { min-height: 44px; }" in HTML
-        assert ".diet-log-food-row .log-entry-remove { width: 44px; height: 44px; font-size: 16px; }" in HTML
+        assert ".profile-toggle { min-height: 44px;" in MOBILE
+        assert ".resume-banner-go { order: 3; flex: 1 1 100%; min-height: 44px; }" in MOBILE
+        assert ".resume-banner-close { order: 2; width: 44px; height: 44px; }" in MOBILE
+        assert ".set-check { width: 44px; height: 44px; }" in MOBILE
+        assert ".diet-chip { min-height: 44px; }" in MOBILE
+        assert ".diet-log-food-row .log-entry-remove { width: 44px; height: 44px; font-size: 16px; }" in MOBILE
 
-    def test_orange_white_ctas_in_large_text_tier(self):
+    def test_orange_white_ctas_contrast_tiers(self):
         login = HTML[HTML.index(".login-btn {"):HTML.index(".login-btn:active")]
         assert "font-size: 20px; font-weight: 700;" in login
-        assert "#btn-generate { min-height: 48px; padding: 10px 12px; font-size: 20px; }" in HTML
+        assert "#btn-generate { min-height: 48px; padding: 0 18px; font-size: 16px; }" in MOBILE
+        gen = HTML[HTML.index(".btn-generate {"):HTML.index(".btn-generate:hover")]
+        # 16px 白字压 --accent-ink 5.18 过正文档 AA；登录按钮仍走大字档
+        assert "font-size: 16px;" in gen and "background: var(--accent-ink);" in gen

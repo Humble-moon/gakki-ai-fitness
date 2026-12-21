@@ -42,7 +42,9 @@ EXPOSE 8503
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8503/health/ready || exit 1
 
-# workers=1 是有意的：限流与熔断已经可以走 Redis 共享，但审核工件、
-# 保存的计划与 LangGraph 检查点仍是本地 SQLite 单文件，多 worker 会各写各的。
-# 要横向扩展，先把这些存储迁到 PostgreSQL（见 docs/known-limitations.md）。
-CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8503", "--workers", "1"]
+# 出厂 4 worker（perf P1-1：单 worker ~156RPS 即单核饱和）。多 worker 安全前提：
+# 计划/画像/日志已在 PG；检查点出厂走 PG（下方 ENV）；审核工件与 demo 档
+# 检查点为共享 SQLite 文件，已设 WAL+busy_timeout 允许多进程写。
+# 仍可用 UVICORN_WORKERS 覆盖；本地 demo（app/server.py __main__）默认 1 不变。
+ENV GRAPH_CHECKPOINT_BACKEND=postgres
+CMD uvicorn app.server:app --host 0.0.0.0 --port 8503 --workers ${UVICORN_WORKERS:-4}

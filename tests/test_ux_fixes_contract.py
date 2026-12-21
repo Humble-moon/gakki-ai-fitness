@@ -126,12 +126,11 @@ class TestMinorObservations:
         assert "组重量（公斤）" in fn and "组次数" in fn
 
     def test_start_button_quiet_secondary(self):
-        # 高端化定稿：每屏只留一个主 CTA，日卡入口降次级（白底橙字 5.18 过 AA）。
-        # 覆盖 12-14 早间同色决策；入口与业务逻辑保留。
+        # 移动优先按钮规范：次级块按钮＝白底＋细边＋深色字 15/500。
         block = HTML[HTML.index(".plan-start-btn {"):HTML.index(".plan-start-btn:hover")]
         assert "background: var(--bg-elevated);" in block
-        assert "color: var(--accent-ink);" in block
-        assert "font-size: 16px;" in block
+        assert "color: var(--text-primary);" in block
+        assert "font-size: 15px;" in block
 
     def test_decorative_marks_hidden_from_readers(self):
         assert '<div class="ec-mark">' not in HTML

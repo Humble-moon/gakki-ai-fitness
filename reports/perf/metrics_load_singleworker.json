@@ -1,0 +1,121 @@
+{
+ "base": "http://127.0.0.1:8511",
+ "tiers": [
+  {
+   "vus": 10,
+   "duration_s": 32.1,
+   "requests": 5013,
+   "rps": 156.3,
+   "error_rate": 0.0,
+   "throttled_429": 0,
+   "per_endpoint": {
+    "profile": {
+     "n": 1502,
+     "errors": 0,
+     "throttled_429": 0,
+     "error_rate": 0.0,
+     "p50_ms": 14.6,
+     "p95_ms": 22.6,
+     "p99_ms": 32.4
+    },
+    "plans": {
+     "n": 982,
+     "errors": 0,
+     "throttled_429": 0,
+     "error_rate": 0.0,
+     "p50_ms": 10.0,
+     "p95_ms": 16.3,
+     "p99_ms": 25.5
+    },
+    "generate": {
+     "n": 992,
+     "errors": 0,
+     "throttled_429": 0,
+     "error_rate": 0.0,
+     "p50_ms": 257.7,
+     "p95_ms": 358.2,
+     "p99_ms": 504.4
+    },
+    "save": {
+     "n": 482,
+     "errors": 0,
+     "throttled_429": 0,
+     "error_rate": 0.0,
+     "p50_ms": 10.1,
+     "p95_ms": 18.0,
+     "p99_ms": 30.4
+    },
+    "log": {
+     "n": 520,
+     "errors": 0,
+     "throttled_429": 0,
+     "error_rate": 0.0,
+     "p50_ms": 6.8,
+     "p95_ms": 11.1,
+     "p99_ms": 20.1
+    },
+    "health": {
+     "n": 535,
+     "errors": 0,
+     "throttled_429": 0,
+     "error_rate": 0.0,
+     "p50_ms": 18.4,
+     "p95_ms": 27.7,
+     "p99_ms": 40.1
+    }
+   },
+   "stop_reason": "cpu>90%_sustained_30s",
+   "resources": [
+    {
+     "t": 1797574481.332014,
+     "app_rss_mb": 224.2,
+     "app_cpu": 14.0,
+     "pg_connections": 13
+    },
+    {
+     "t": 1797574486.52921,
+     "app_rss_mb": 272.8,
+     "app_cpu": 117.3,
+     "pg_connections": 13
+    },
+    {
+     "t": 1797574491.619354,
+     "app_rss_mb": 117.1,
+     "app_cpu": 114.0,
+     "pg_connections": 13
+    },
+    {
+     "t": 1797574496.742477,
+     "app_rss_mb": 244.0,
+     "app_cpu": 99.8,
+     "pg_connections": 13
+    },
+    {
+     "t": 1797574501.921589,
+     "app_rss_mb": 243.8,
+     "app_cpu": 115.9,
+     "pg_connections": 13
+    },
+    {
+     "t": 1797574507.0304341,
+     "app_rss_mb": 244.8,
+     "app_cpu": 114.2,
+     "pg_connections": 13
+    },
+    {
+     "t": 1797574512.121286,
+     "app_rss_mb": 244.9,
+     "app_cpu": 115.4,
+     "pg_connections": 13
+    }
+   ]
+  }
+ ],
+ "thresholds": {
+  "read_p95_ms": 300,
+  "read_p99_ms": 800,
+  "write_p95_ms": 800,
+  "write_p99_ms": 1500,
+  "error_rate": 0.01
+ }
+}

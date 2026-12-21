@@ -3,6 +3,7 @@ from pathlib import Path
 
 
 HTML = Path("app/static/index.html").read_text(encoding="utf-8")
+MOBILE = Path("app/static/mobile.css").read_text(encoding="utf-8")
 
 
 def _fn_body(name):
@@ -104,7 +105,7 @@ def test_visual_system_uses_iron_mind_tokens_and_layout():
         assert token in HTML
     for selector in (".app-shell", ".profile-panel", ".profile-summary", ".profile-editor", ".workspace", ".workspace-header", ".feature-tabs", ".feature-panel"):
         assert selector in HTML
-    assert "@media (max-width: 767px)" in HTML
+    assert "@media (max-width: 767px)" in MOBILE
     assert "@media (prefers-reduced-motion: reduce)" in HTML
 
 
@@ -113,7 +114,7 @@ def test_profile_fields_are_visible_by_default_and_mobile_toggle_starts_closed()
     assert 'id="height"' in HTML and 'id="weight"' in HTML and 'id="years"' in HTML
     assert 'id="injuries-input"' in HTML
     assert 'aria-expanded="false"' in HTML
-    assert 'const open = button.getAttribute("aria-expanded") === "true";' in HTML
+    assert "sb.classList.add('is-drawer-open');" in HTML
 
 
 def test_qa_workspace_has_title_meta_and_composer_regions():
@@ -170,7 +171,7 @@ def test_qa_chat_scroll_and_responsive_overflow_contract():
     assert ".qa-chat {" in HTML
     assert "overflow-y: auto" in HTML[HTML.index(".qa-chat {"):HTML.index(".qa-chat {") + 700]
     assert "overflow-x: hidden" in HTML
-    assert "@media (max-width: 375px)" in HTML
+    assert "@media (max-width: 375px)" in MOBILE
     assert "@media (min-width: 768px)" in HTML
 
 
@@ -181,7 +182,7 @@ def test_qa_layout_is_single_column_and_mobile_safe():
     assert ".qa-composer" in HTML
     assert "grid-template-columns: 1fr 320px" not in HTML
     assert ".qa-side-panel { display: none; }" not in HTML
-    assert "@media (max-width: 767px)" in HTML
+    assert "@media (max-width: 767px)" in MOBILE
     assert "#qa-new-session-btn" in HTML
     assert "min-height: 44px" in HTML
 
@@ -264,7 +265,7 @@ def test_plan_result_uses_safe_dynamic_dom_and_responsive_cards():
     assert "appendText" in body
     assert "el('article', 'plan-day-column'" in body
     assert "plan-ex-notes" in body
-    assert "@media (max-width: 767px)" in HTML
+    assert "@media (max-width: 767px)" in MOBILE
     assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in HTML
 
 
@@ -301,8 +302,8 @@ def test_plan_desktop_cards_stretch_to_equal_row_height():
     assert "display: flex" in card and "flex-direction: column" in card
     assert "height: 100%" in card
     assert "flex: 1" in body
-    assert "@media (max-width: 767px)" in HTML
-    mobile = HTML[HTML.index("@media (max-width: 767px)"):HTML.index("@media (min-width: 768px)", HTML.index("@media (max-width: 767px)"))]
+    assert "@media (max-width: 767px)" in MOBILE
+    mobile = MOBILE[MOBILE.index("@media (max-width: 767px)"):]
     assert ".plan-day-column { height: auto; }" in mobile
 
 
@@ -315,8 +316,8 @@ def test_plan_desktop_cards_stretch_to_equal_row_height():
 
 
 def test_plan_mobile_card_copy_is_readable():
-    assert ".plan-ex-name { flex: 1 1 100%;" in HTML
-    assert ".plan-ex-notes { flex: 1 1 100%;" in HTML
+    assert ".plan-ex-name { flex: 1 1 100%;" in MOBILE
+    assert ".plan-ex-notes { flex: 1 1 100%;" in MOBILE
     assert "休息 ${exercise?.rest || '60 秒'}" in HTML
     assert "${exercise?.reps ?? '?'} 次" in HTML
 
@@ -1238,7 +1239,7 @@ def test_profile_summary_is_hidden_on_desktop():
     block = HTML[start:HTML.index("}", start)]
     assert "display: none" in block, "桌面端应隐藏档案摘要"
     # 窄屏媒体查询里必须恢复
-    mobile = HTML[HTML.index("@media (max-width: 767px)"):]
+    mobile = MOBILE[MOBILE.index("@media (max-width: 767px)"):]
     mobile = mobile[:mobile.index(".profile-toggle")]
     assert ".profile-summary" in mobile, "窄屏应恢复摘要卡（它是唯一的展开入口）"
 
